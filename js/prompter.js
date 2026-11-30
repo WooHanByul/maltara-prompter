@@ -1,7 +1,7 @@
 // 촬영 화면. 위치(pos)는 "읽은 글자 수"로 관리하므로 글자 크기를 바꿔도 유지된다.
-import { splitDirections, countChars, buildIndex, matchPosition, relockPosition, interpolate, smoothDamp, formatTime, parseTime } from './core.js?v=5';
-import { settings, saveSettings } from './settings.js?v=5';
-import { createRecognizer } from './voice.js?v=5';
+import { splitDirections, countChars, buildIndex, matchPosition, relockPosition, interpolate, smoothDamp, formatTime, parseTime } from './core.js?v=6';
+import { settings, saveSettings } from './settings.js?v=6';
+import { createRecognizer } from './voice.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 const root = $('prompter'), stage = $('stage'), content = $('content');
@@ -10,6 +10,8 @@ let words = [], marks = [], sentences = [0], points = [], index = null;
 let total = 0, pos = 0, shownY = null;
 let velocity = 0, matchedAt = 0, stageHeight = 0;
 let playing = false, partEnd = null, lastHeard = 0, ignoreBefore = 0;
+let voiceAt = 0, stale = false; // 마지막으로 인식 결과가 온 시각, 오래 소식이 없는지
+const STALE = 6000;
 let moved = false; // 손으로 옮긴 뒤 아직 말을 다시 못 찾음
 let raf = 0, lastFrame = 0, countTimer = 0, recognizer = null, wakeLock = null, onClose = null;
 let findFrom = -1;
@@ -116,6 +118,10 @@ function frame(now) {
     const end = partEnd ?? total;
     if (pos >= end - 0.5) { pos = end; pause(); $('status').textContent = partEnd === null ? '끝까지 읽었습니다' : '이 부분이 끝났습니다'; }
   }
+  if (playing && recognizer && !stale && now - voiceAt > STALE) {
+    stale = true;
+    $('status').textContent = '🎙 대기 중 · 말해도 안 따라오면 화면을 한 번 누르세요';
+  }
   render(dt);
   raf = requestAnimationFrame(frame);
 }
@@ -135,6 +141,8 @@ function startVoice() {
   if (settings.mode === 'manual') { $('status').textContent = ''; return; }
   recognizer = createRecognizer({
     onText: (recent) => {
+      voiceAt = performance.now();
+      stale = false;
       if (!playing || performance.now() < ignoreBefore) return;
       let next = matchPosition(index, recent, pos);
       if (next === null && (moved || performance.now() - lastHeard > 2500)) {
@@ -151,6 +159,8 @@ function startVoice() {
     },
     onState: (msg) => { $('status').textContent = `🎙 ${msg}`; },
   });
+  voiceAt = performance.now();
+  stale = false;
   recognizer.start();
 }
 function stopVoice() { recognizer?.stop(); recognizer = null; }
@@ -333,7 +343,12 @@ stage.addEventListener('pointermove', (e) => {
 });
 stage.addEventListener('pointerup', () => {
   if (drag?.moved) seek(pos);
-  else if (drag) {
+  else if (drag && playing && recognizer && performance.now() - voiceAt > STALE) {
+    // 인식 소식이 없을 때 한 번 누르면 일시정지 대신 다시 연결
+    recognizer.restart();
+    voiceAt = performance.now();
+    stale = false;
+  } else if (drag) {
     toggle();
     if (!playing && !countTimer) $('status').textContent = '일시정지 · 화면을 누르면 이어집니다';
   }

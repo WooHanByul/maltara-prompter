@@ -1,11 +1,11 @@
 // 원고 목록과 편집 화면
-import * as db from './db.js?v=5';
-import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=5';
-import { countChars, formatTime, similarity } from './core.js?v=5';
-import { settings, saveSettings } from './settings.js?v=5';
-import { openPrompter } from './prompter.js?v=5';
-import { createRecognizer, voiceSupported } from './voice.js?v=5';
-import { initAssistant } from './assistant.js?v=5';
+import * as db from './db.js?v=6';
+import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=6';
+import { countChars, formatTime, similarity } from './core.js?v=6';
+import { settings, saveSettings } from './settings.js?v=6';
+import { openPrompter } from './prompter.js?v=6';
+import { createRecognizer, voiceSupported, voiceLog } from './voice.js?v=6';
+import { initAssistant } from './assistant.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 const editor = $('editor');
@@ -338,6 +338,8 @@ function report(heard) {
     `브라우저: ${navigator.userAgent}`,
     ...log.slice(-8),
     `들은 말: ${heard}`,
+    '--- 진단 기록 ---',
+    ...voiceLog.slice(-60),
   ].join('\n');
 }
 $('testBtn').onclick = () => { log.length = 0; $('heard').textContent = ''; $('testState').textContent = '대기 중'; report(''); $('testDlg').showModal(); };
