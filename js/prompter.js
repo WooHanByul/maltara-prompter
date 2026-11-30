@@ -1,5 +1,5 @@
 // 촬영 화면. 위치(pos)는 "읽은 글자 수"로 관리하므로 글자 크기를 바꿔도 유지된다.
-import { splitDirections, countChars, buildIndex, matchPosition, interpolate, formatTime, parseTime } from './core.js';
+import { splitDirections, countChars, buildIndex, matchPosition, interpolate, smoothDamp, formatTime, parseTime } from './core.js';
 import { settings, saveSettings } from './settings.js';
 import { createRecognizer } from './voice.js';
 
@@ -8,6 +8,7 @@ const root = $('prompter'), stage = $('stage'), content = $('content');
 
 let words = [], marks = [], sentences = [0], points = [], index = null;
 let total = 0, pos = 0, shownY = null;
+let velocity = 0, matchedAt = 0, stageHeight = 0;
 let playing = false, partEnd = null, lastHeard = 0, ignoreBefore = 0;
 let raf = 0, lastFrame = 0, countTimer = 0, recognizer = null, wakeLock = null, onClose = null;
 let findFrom = -1;
@@ -77,16 +78,32 @@ function layout() {
   $('guide').style.top = `${settings.guide}%`;
   $('guide').hidden = !settings.showGuide;
   measure();
+  stageHeight = stage.clientHeight;
   shownY = null;
 }
 
+// 값이 바뀔 때만 써서 매 화면마다 다시 배치하지 않게 한다
+function setText(id, text) { if ($(id).textContent !== text) $(id).textContent = text; }
+
+// 음성 인식은 띄엄띄엄 도착하므로, 마지막 인식 뒤 잠깐은 읽는 속도만큼 앞을 겨냥한다
+function aim() {
+  if (!playing || !matchedAt) return pos;
+  const since = Math.min(0.6, (performance.now() - matchedAt) / 1000);
+  return Math.min(pos + since * (settings.cpm / 60), partEnd ?? total);
+}
+
 function render(dt = 0) {
-  const target = interpolate(points, pos, 'c', 'y');
-  shownY = shownY === null || !playing ? target : shownY + (target - shownY) * Math.min(1, dt * 7);
-  content.style.transform = `translateY(${(stage.clientHeight * settings.guide) / 100 - shownY}px)`;
+  let target = interpolate(points, aim(), 'c', 'y');
+  if (shownY === null) { shownY = target; velocity = 0; }
+  else {
+    // 조금 앞서 있을 때는 뒤로 흔들리지 않고 기다린다
+    if (playing && target < shownY && shownY - target < settings.size * settings.line * 1.5) target = shownY;
+    ({ value: shownY, velocity } = smoothDamp(shownY, target, velocity, settings.smooth, dt));
+  }
+  content.style.transform = `translate3d(0, ${(stageHeight * settings.guide) / 100 - shownY}px, 0)`;
   const sec = (c) => (c / settings.cpm) * 60;
-  $('time').textContent = `${formatTime(sec(pos))} / ${formatTime(sec(total))} · 남은 ${formatTime(sec(total - pos))}`;
-  $('cpm').textContent = `분당 ${settings.cpm}자`;
+  setText('time', `${formatTime(sec(pos))} / ${formatTime(sec(total))} · 남은 ${formatTime(sec(total - pos))}`);
+  setText('cpm', `분당 ${settings.cpm}자`);
 }
 
 function frame(now) {
@@ -94,7 +111,7 @@ function frame(now) {
   lastFrame = now;
   if (playing) {
     // 혼합: 3초 넘게 따라가지 못하면 설정 속도로 넘긴다
-    if (settings.mode === 'manual' || (settings.mode === 'hybrid' && now - lastHeard > 3000)) pos += (settings.cpm / 60) * dt;
+    if (settings.mode === 'manual' || (settings.mode === 'hybrid' && now - lastHeard > 3000)) { pos += (settings.cpm / 60) * dt; matchedAt = 0; }
     const end = partEnd ?? total;
     if (pos >= end - 0.5) { pos = end; pause(); $('status').textContent = partEnd === null ? '끝까지 읽었습니다' : '이 부분이 끝났습니다'; }
   }
@@ -120,7 +137,9 @@ function startVoice() {
       if (!playing || performance.now() < ignoreBefore) return;
       const next = matchPosition(index, recent, pos);
       if (next === null) return;
-      pos = Math.min(next, partEnd ?? total);
+      const to = Math.min(next, partEnd ?? total);
+      if (Math.abs(to - pos) > 0.1) matchedAt = performance.now();
+      pos = to;
       lastHeard = performance.now();
     },
     onState: (msg) => { $('status').textContent = `🎙 ${msg}`; },
@@ -163,6 +182,7 @@ function pause() {
   countTimer = 0;
   $('count').hidden = true;
   playing = false;
+  matchedAt = 0;
   stopVoice();
   $('status').textContent = '';
   setButton();
@@ -174,6 +194,8 @@ function seek(c) {
   pos = Math.max(0, Math.min(total, c));
   updatePart();
   lastHeard = performance.now();
+  matchedAt = 0;
+  shownY = null;
   ignoreBefore = performance.now() + 700;
   if (playing && recognizer) startVoice(); // 이전에 들은 말은 버린다
 }

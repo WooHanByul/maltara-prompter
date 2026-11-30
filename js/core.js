@@ -111,3 +111,13 @@ export function interpolate(points, value, from, to) {
   }
   return points[points.length - 1][to];
 }
+
+// 속도가 끊기지 않게 목표를 따라간다 (임계 감쇠 스프링). time 이 클수록 부드럽다.
+export function smoothDamp(value, target, velocity, time, dt) {
+  const omega = 2 / time;
+  const x = omega * dt;
+  const decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+  const change = value - target;
+  const temp = (velocity + omega * change) * dt;
+  return { value: target + (change + temp) * decay, velocity: (velocity - omega * temp) * decay };
+}
