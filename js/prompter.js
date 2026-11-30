@@ -1,7 +1,7 @@
 // 촬영 화면. 위치(pos)는 "읽은 글자 수"로 관리하므로 글자 크기를 바꿔도 유지된다.
-import { splitDirections, countChars, buildIndex, matchPosition, relockPosition, interpolate, smoothDamp, formatTime, parseTime } from './core.js?v=6';
-import { settings, saveSettings } from './settings.js?v=6';
-import { createRecognizer } from './voice.js?v=6';
+import { splitDirections, countChars, buildIndex, matchPosition, relockPosition, interpolate, smoothDamp, formatTime, parseTime } from './core.js?v=7';
+import { settings, saveSettings } from './settings.js?v=7';
+import { createRecognizer } from './voice.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 const root = $('prompter'), stage = $('stage'), content = $('content');
@@ -120,7 +120,7 @@ function frame(now) {
   }
   if (playing && recognizer && !stale && now - voiceAt > STALE) {
     stale = true;
-    $('status').textContent = '🎙 대기 중 · 말해도 안 따라오면 화면을 한 번 누르세요';
+    $('status').textContent = '🎙 대기 중 · 말해도 안 따라오면 화면을 한 번 누르세요 (카운트다운 후 다시 시작)';
   }
   render(dt);
   raf = requestAnimationFrame(frame);
@@ -170,12 +170,12 @@ function setButton() {
   root.classList.toggle('playing', playing);
 }
 
-function play() {
+function play(minCount = 0) {
   if (playing || countTimer) return;
   if (pos >= total - 0.5) pos = 0;
   updatePart();
   $('settings').hidden = true;
-  let n = settings.countdown;
+  let n = Math.max(minCount, settings.countdown);
   const go = () => {
     countTimer = 0;
     $('count').hidden = true;
@@ -206,6 +206,8 @@ function pause() {
   setButton();
 }
 const toggle = () => (playing || countTimer ? pause() : play());
+// 인식이 멈춘 듯할 때: 아이패드에서 작동이 확인된 "멈춤 → 시작"을 한 번에 한다
+function reconnect() { pause(); play(1); }
 
 // 손으로 옮기면 그 위치부터 다시 따라간다
 function seek(c) {
@@ -344,10 +346,8 @@ stage.addEventListener('pointermove', (e) => {
 stage.addEventListener('pointerup', () => {
   if (drag?.moved) seek(pos);
   else if (drag && playing && recognizer && performance.now() - voiceAt > STALE) {
-    // 인식 소식이 없을 때 한 번 누르면 일시정지 대신 다시 연결
-    recognizer.restart();
-    voiceAt = performance.now();
-    stale = false;
+    // 인식 소식이 없을 때 한 번 누르면 일시정지 대신 다시 시작
+    reconnect();
   } else if (drag) {
     toggle();
     if (!playing && !countTimer) $('status').textContent = '일시정지 · 화면을 누르면 이어집니다';

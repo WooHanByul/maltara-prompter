@@ -9,8 +9,6 @@ const ERRORS = {
   network: '음성 인식 서버에 연결할 수 없습니다. 인터넷을 확인해 주세요.',
   'language-not-supported': '이 기기는 한국어 음성 인식을 지원하지 않습니다.',
 };
-const SILENCE_LIMIT = 12000;
-const END_WAIT = 1500; // 이전 접속의 종료 알림을 기다리는 시간
 
 // 기기에서 무슨 일이 있었는지 확인하는 기록 (들은 말은 남기지 않는다)
 export const voiceLog = [];
@@ -30,48 +28,18 @@ export function createRecognizer({ onText, onState }) {
   let history = '';
   let session = '';
   let skipped = 0; // 이번 접속에서 버릴 앞부분 길이
-  let watchdog = 0;
   let worked = false; // 한 번이라도 인식이 시작됐는지
 
-  let quiet = 0; // 결과 없이 연달아 다시 접속한 횟수
   let heardAt = 0;
 
-  // 아이패드에서는 알림 없이 인식이 멈추기도 해서, 한동안 소식이 없으면 새로 접속한다
-  function watch() {
-    clearTimeout(watchdog);
-    watchdog = setTimeout(() => {
-      if (!wanted) return;
-      note('조용해서 다시 접속');
-      quiet++;
-      restart();
-    }, SILENCE_LIMIT);
-  }
+  // 조용하다는 이유로는 다시 접속하지 않는다. 아이패드에서 저절로 다시 연 접속은
+  // 마이크만 켜지고 결과가 오지 않아, 멀쩡한 접속을 끊으면 오히려 멈춘다.
   function schedule() {
     history = `${history} ${session}`.trim();
     session = '';
     onState('다시 연결 중');
     clearTimeout(timer);
-    clearTimeout(watchdog);
-    // 끝나자마자 다시 켜면 아이패드에서 결과가 오지 않을 수 있어 간격을 둔다
-    timer = setTimeout(begin, Math.min(1000 + (fails + quiet) * 700, 4000));
-  }
-  // 이전 접속이 완전히 끝난 것을 확인한 뒤에 새로 접속한다
-  function restart() {
-    const old = rec;
-    if (!wanted || !old) return;
-    rec = null;
-    clearTimeout(watchdog);
-    onState('다시 연결 중');
-    let done = false;
-    const next = () => {
-      if (done || !wanted) return;
-      done = true;
-      schedule();
-    };
-    old.onend = () => { note(`#${old.id} 종료`); next(); };
-    clearTimeout(timer);
-    timer = setTimeout(next, END_WAIT);
-    try { old.abort(); } catch { next(); }
+    timer = setTimeout(begin, Math.min(1000 + fails * 700, 5000));
   }
 
   function begin() {
@@ -84,7 +52,7 @@ export function createRecognizer({ onText, onState }) {
     r.lang = 'ko-KR';
     r.continuous = true;
     r.interimResults = true;
-    r.onstart = () => { if (rec !== r) return; note(`#${r.id} 시작됨`); worked = true; watch(); onState('듣는 중'); };
+    r.onstart = () => { if (rec !== r) return; note(`#${r.id} 시작됨`); worked = true; onState('듣는 중'); };
     for (const [event, label] of [['onaudiostart', '소리 입력 시작'], ['onspeechstart', '말소리 감지'], ['onspeechend', '말소리 끝'], ['onaudioend', '소리 입력 끝']]) {
       r[event] = () => note(`#${r.id} ${label}`);
     }
@@ -94,9 +62,7 @@ export function createRecognizer({ onText, onState }) {
       first = false;
       heardAt = Date.now();
       fails = 0;
-      quiet = 0;
       worked = true;
-      watch();
       const parts = Array.from(e.results, (x) => x[0].transcript);
       session = parts.join(' ');
       skipped = Math.min(skipped, session.length);
@@ -116,15 +82,14 @@ export function createRecognizer({ onText, onState }) {
       if (rec !== r) return;
       note(`#${r.id} 종료`);
       rec = null;
-      if (!wanted) { clearTimeout(watchdog); return; }
+      if (!wanted) return;
       schedule();
     };
     rec = r;
-    watch();
     note(`#${r.id} 접속 시도`);
     try { r.start(); }
     catch (e) {
-      if (!worked) { wanted = false; clearTimeout(watchdog); onState(`음성 인식을 시작할 수 없습니다: ${e.message}`); return; }
+      if (!worked) { wanted = false; onState(`음성 인식을 시작할 수 없습니다: ${e.message}`); return; }
       note(`#${r.id} 시작 실패 ${e.message}`);
       fails++;
       rec = null;
@@ -138,7 +103,6 @@ export function createRecognizer({ onText, onState }) {
       if (wanted) return;
       wanted = true;
       fails = 0;
-      quiet = 0;
       history = '';
       session = '';
       worked = false;
@@ -146,13 +110,10 @@ export function createRecognizer({ onText, onState }) {
     },
     // 지금까지 들은 말은 위치 찾기에 쓰지 않는다 (마이크는 끊지 않는다)
     skip() { skipped = session.length; },
-    // 사용자가 화면을 눌러 다시 연결
-    restart() { note('화면을 눌러 다시 접속'); quiet = 0; restart(); },
     stop() {
       if (wanted) note('인식 끔');
       wanted = false;
       clearTimeout(timer);
-      clearTimeout(watchdog);
       const r = rec;
       rec = null;
       try { r?.abort(); } catch { /* 이미 멈춤 */ }
