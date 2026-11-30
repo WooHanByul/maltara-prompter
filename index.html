@@ -9,7 +9,7 @@
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 <title>말따라 프롬프터</title>
 </head>
 <body>
@@ -214,6 +214,20 @@
   </section>
 </dialog>
 
-<script type="module" src="js/main.js"></script>
+<script>
+// 화면이 반응하지 않을 때 원인이 보이도록 오류를 위에 표시한다
+(() => {
+  const show = (text) => {
+    const bar = document.createElement("div");
+    bar.textContent = `오류: ${text} (탭을 닫고 다시 열어 주세요)`;
+    bar.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:99;padding:10px 14px;background:#7f1d1d;color:#fff;font-size:14px";
+    bar.onclick = () => bar.remove();
+    document.body.append(bar);
+  };
+  addEventListener("error", (e) => show(e.message || `파일을 불러오지 못함 ${e.target?.src || e.target?.href || ""}`), true);
+  addEventListener("unhandledrejection", (e) => show(e.reason?.message || e.reason));
+})();
+</script>
+<script type="module" src="js/main.js?v=3"></script>
 </body>
 </html>

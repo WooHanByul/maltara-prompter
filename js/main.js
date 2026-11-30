@@ -1,11 +1,11 @@
 // 원고 목록과 편집 화면
-import * as db from './db.js';
-import { sanitize, toElement, spokenText, textToHtml } from './doc.js';
-import { countChars, formatTime, similarity } from './core.js';
-import { settings, saveSettings } from './settings.js';
-import { openPrompter } from './prompter.js';
-import { createRecognizer, voiceSupported } from './voice.js';
-import { initAssistant } from './assistant.js';
+import * as db from './db.js?v=3';
+import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=3';
+import { countChars, formatTime, similarity } from './core.js?v=3';
+import { settings, saveSettings } from './settings.js?v=3';
+import { openPrompter } from './prompter.js?v=3';
+import { createRecognizer, voiceSupported } from './voice.js?v=3';
+import { initAssistant } from './assistant.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 const editor = $('editor');
