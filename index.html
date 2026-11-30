@@ -9,7 +9,7 @@
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <title>말따라 프롬프터</title>
 </head>
 <body>
@@ -195,18 +195,26 @@
 
   <section>
     <h3>3. 구성안</h3>
-    <button id="aOutlineCopy" class="primary">① 구성안 요청문 복사</button>
-    <p class="dim">Claude 답변의 코드 상자를 복사해 와서 아래에 넣고, 자유롭게 고치세요. 반드시 넣을 줄에는 "꼭 포함"이라고 적습니다.</p>
-    <div class="row"><button id="aOutlinePaste">구성안 붙여넣기</button></div>
+    <ol class="steps">
+      <li><b>요청문 복사</b>를 누릅니다.</li>
+      <li><b>Claude 열기</b> → 새 대화 입력 칸을 길게 눌러 붙여넣고 보냅니다.</li>
+      <li>답변이 끝나면 회색 코드 상자의 <b>복사</b>를 누릅니다.</li>
+      <li>여기로 돌아와 <b>구성안 붙여넣기</b>를 누르고, 아래 칸에서 자유롭게 고칩니다. 반드시 넣을 줄에는 "꼭 포함"이라고 적습니다.</li>
+    </ol>
+    <div class="row"><button id="aOutlineCopy" class="primary">① 구성안 요청문 복사</button><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">Claude 열기 ↗</a><button id="aOutlinePaste">구성안 붙여넣기</button></div>
     <textarea id="aOutline" rows="12" aria-label="구성안"></textarea>
     <label>추가 요청<textarea id="aNotes" rows="2" placeholder="예: 인트로는 2번 후보, 3부의 사례를 늘려 줘"></textarea></label>
   </section>
 
   <section>
     <h3>4. 원고</h3>
-    <button id="aScriptCopy" class="primary">② 원고 요청문 복사</button>
-    <p class="dim">같은 Claude 대화에 이어서 보내고, 답변의 코드 상자를 복사해 오세요.</p>
-    <div class="row"><button id="aResultPaste">원고 붙여넣기</button></div>
+    <ol class="steps">
+      <li>구성안을 다 고쳤으면 <b>요청문 복사</b>를 누릅니다.</li>
+      <li>Claude의 <b>같은 대화</b>로 돌아가 붙여넣고 보냅니다.</li>
+      <li>답변의 코드 상자를 <b>복사</b>합니다.</li>
+      <li>여기로 돌아와 <b>원고 붙여넣기</b> → <b>원고 목록에 저장</b>을 누릅니다.</li>
+    </ol>
+    <div class="row"><button id="aScriptCopy" class="primary">② 원고 요청문 복사</button><a class="btn" href="https://claude.ai/recents" target="_blank" rel="noopener">Claude 대화 목록 ↗</a><button id="aResultPaste">원고 붙여넣기</button></div>
     <textarea id="aResult" rows="8" aria-label="원고 결과"></textarea>
     <pre id="aPreview"></pre>
     <div id="aMemoBox" hidden><h4>검토 메모 (원고에는 들어가지 않음)</h4><pre id="aMemoOut"></pre></div>
@@ -228,6 +236,6 @@
   addEventListener("unhandledrejection", (e) => show(e.reason?.message || e.reason));
 })();
 </script>
-<script type="module" src="js/main.js?v=3"></script>
+<script type="module" src="js/main.js?v=4"></script>
 </body>
 </html>

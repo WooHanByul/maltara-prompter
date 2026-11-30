@@ -87,3 +87,6 @@ details > .row, details > textarea { margin-bottom:8px; }
 .levels label { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:4px 8px; border:1px solid var(--line); border-radius:8px; }
 .levels label.on { border-color:var(--accent); background:#24304a; }
 .warn { color:#ffb86b; font-size:13px; }
+.steps { margin:0; padding-left:22px; font-size:14px; line-height:1.7; color:var(--dim); }
+.steps b { color:var(--text); }
+a.btn { display:inline-flex; align-items:center; font-size:15px; color:var(--text); background:#2a2f38; border:1px solid var(--line); border-radius:8px; padding:7px 11px; min-height:38px; text-decoration:none; }
