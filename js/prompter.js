@@ -1,0 +1,331 @@
+// 촬영 화면. 위치(pos)는 "읽은 글자 수"로 관리하므로 글자 크기를 바꿔도 유지된다.
+import { splitDirections, countChars, buildIndex, matchPosition, interpolate, formatTime, parseTime } from './core.js';
+import { settings, saveSettings } from './settings.js';
+import { createRecognizer } from './voice.js';
+
+const $ = (id) => document.getElementById(id);
+const root = $('prompter'), stage = $('stage'), content = $('content');
+
+let words = [], marks = [], sentences = [0], points = [], index = null;
+let total = 0, pos = 0, shownY = null;
+let playing = false, partEnd = null, lastHeard = 0, ignoreBefore = 0;
+let raf = 0, lastFrame = 0, countTimer = 0, recognizer = null, wakeLock = null, onClose = null;
+let findFrom = -1;
+
+// 원고의 단어마다 span 을 씌우고 위치를 기록한다
+function build(doc) {
+  words = []; marks = []; sentences = [0]; total = 0;
+  const state = { inDir: false };
+  let sentenceEnded = false;
+  const walk = (node) => {
+    for (const n of [...node.childNodes]) {
+      if (n.nodeType === Node.ELEMENT_NODE) {
+        if (n.classList.contains('mk')) { marks.push({ name: n.textContent || '이름 없음', c: total }); sentenceEnded = true; }
+        else {
+          walk(n);
+          if (/^(DIV|P|BR)$/.test(n.tagName)) sentenceEnded = true;
+        }
+        continue;
+      }
+      if (n.nodeType !== Node.TEXT_NODE) continue;
+      const frag = document.createDocumentFragment();
+      for (const seg of splitDirections(n.textContent, state)) {
+        if (seg.dir) {
+          const s = document.createElement('span');
+          s.className = 'dir';
+          s.textContent = seg.text;
+          frag.append(s);
+          continue;
+        }
+        for (const piece of seg.text.split(/(\s+)/)) {
+          if (!piece) continue;
+          if (!piece.trim()) { frag.append(piece); continue; }
+          const span = document.createElement('span');
+          span.className = 'w';
+          span.textContent = piece;
+          if (sentenceEnded && total > sentences.at(-1)) sentences.push(total);
+          sentenceEnded = /[.?!。…]["'”’)]*$/.test(piece);
+          words.push({ text: piece, c: total, el: span });
+          total += countChars(piece);
+          frag.append(span);
+        }
+      }
+      n.replaceWith(frag);
+    }
+  };
+  walk(doc);
+  content.replaceChildren(...doc.childNodes);
+  index = buildIndex(words);
+}
+
+// 줄마다 (글자 위치, 세로 위치) 표를 만든다
+function measure() {
+  points = [];
+  let lastY = -Infinity;
+  for (const w of words) {
+    const y = w.el.offsetTop + w.el.offsetHeight / 2;
+    if (y > lastY + w.el.offsetHeight / 2) { points.push({ c: w.c, y }); lastY = y; }
+  }
+  if (words.length) points.push({ c: total, y: lastY + words.at(-1).el.offsetHeight });
+}
+
+function layout() {
+  content.style.fontSize = `${settings.size}px`;
+  content.style.lineHeight = settings.line;
+  content.style.padding = `0 ${settings.margin}%`;
+  stage.style.transform = `scale(${settings.mirrorX ? -1 : 1}, ${settings.mirrorY ? -1 : 1})`;
+  $('guide').style.top = `${settings.guide}%`;
+  $('guide').hidden = !settings.showGuide;
+  measure();
+  shownY = null;
+}
+
+function render(dt = 0) {
+  const target = interpolate(points, pos, 'c', 'y');
+  shownY = shownY === null || !playing ? target : shownY + (target - shownY) * Math.min(1, dt * 7);
+  content.style.transform = `translateY(${(stage.clientHeight * settings.guide) / 100 - shownY}px)`;
+  const sec = (c) => (c / settings.cpm) * 60;
+  $('time').textContent = `${formatTime(sec(pos))} / ${formatTime(sec(total))} · 남은 ${formatTime(sec(total - pos))}`;
+  $('cpm').textContent = `분당 ${settings.cpm}자`;
+}
+
+function frame(now) {
+  const dt = Math.min(0.1, (now - lastFrame) / 1000);
+  lastFrame = now;
+  if (playing) {
+    // 혼합: 3초 넘게 따라가지 못하면 설정 속도로 넘긴다
+    if (settings.mode === 'manual' || (settings.mode === 'hybrid' && now - lastHeard > 3000)) pos += (settings.cpm / 60) * dt;
+    const end = partEnd ?? total;
+    if (pos >= end - 0.5) { pos = end; pause(); $('status').textContent = partEnd === null ? '끝까지 읽었습니다' : '이 부분이 끝났습니다'; }
+  }
+  render(dt);
+  raf = requestAnimationFrame(frame);
+}
+
+function currentMark() {
+  let k = -1;
+  marks.forEach((m, i) => { if (m.c <= pos + 0.5) k = i; });
+  return k;
+}
+function updatePart() {
+  const next = marks.find((m) => m.c > pos + 0.5);
+  partEnd = $('onlyPart').checked ? (next ? next.c : total) : null;
+}
+
+function startVoice() {
+  stopVoice();
+  if (settings.mode === 'manual') { $('status').textContent = ''; return; }
+  recognizer = createRecognizer({
+    onText: (recent) => {
+      if (!playing || performance.now() < ignoreBefore) return;
+      const next = matchPosition(index, recent, pos);
+      if (next === null) return;
+      pos = Math.min(next, partEnd ?? total);
+      lastHeard = performance.now();
+    },
+    onState: (msg) => { $('status').textContent = `🎙 ${msg}`; },
+  });
+  recognizer.start();
+}
+function stopVoice() { recognizer?.stop(); recognizer = null; }
+
+function setButton() {
+  $('pPlay').textContent = playing || countTimer ? '⏸ 일시정지' : '▶ 시작';
+  root.classList.toggle('playing', playing);
+}
+
+function play() {
+  if (playing || countTimer) return;
+  if (pos >= total - 0.5) pos = 0;
+  updatePart();
+  $('settings').hidden = true;
+  let n = settings.countdown;
+  const go = () => {
+    countTimer = 0;
+    $('count').hidden = true;
+    playing = true;
+    lastHeard = performance.now();
+    setButton();
+    startVoice();
+  };
+  if (!n) return go();
+  const tick = () => {
+    if (n <= 0) return go();
+    $('count').hidden = false;
+    $('count').textContent = n--;
+    countTimer = setTimeout(tick, 1000);
+  };
+  tick();
+  setButton();
+}
+function pause() {
+  clearTimeout(countTimer);
+  countTimer = 0;
+  $('count').hidden = true;
+  playing = false;
+  stopVoice();
+  $('status').textContent = '';
+  setButton();
+}
+const toggle = () => (playing || countTimer ? pause() : play());
+
+// 손으로 옮기면 그 위치부터 다시 따라간다
+function seek(c) {
+  pos = Math.max(0, Math.min(total, c));
+  updatePart();
+  lastHeard = performance.now();
+  ignoreBefore = performance.now() + 700;
+  if (playing && recognizer) startVoice(); // 이전에 들은 말은 버린다
+}
+const prevSentence = () => seek([...sentences].reverse().find((c) => c < pos - 8) ?? 0);
+const nextSentence = () => seek(sentences.find((c) => c > pos + 0.5) ?? total);
+
+function speed(step) {
+  settings.cpm = Math.max(80, Math.min(700, settings.cpm + step));
+  saveSettings();
+}
+
+function findWord() {
+  const q = $('pFind').value.trim().toLowerCase();
+  if (!q || !words.length) return;
+  // 여러 단어도 찾도록 단어를 이어 붙인 글에서 검색
+  let text = '';
+  const starts = words.map((w) => { const s = text.length; text += `${w.text.toLowerCase()} `; return s; });
+  let i = text.indexOf(q, findFrom + 1);
+  if (i < 0) i = text.indexOf(q);
+  words.forEach((w) => w.el.classList.remove('hit'));
+  if (i < 0) { $('status').textContent = '찾는 단어가 없습니다'; return; }
+  findFrom = i;
+  let k = starts.findLastIndex((s) => s <= i);
+  pause();
+  seek(words[k].c);
+  for (; k < words.length && starts[k] < i + q.length; k++) words[k].el.classList.add('hit');
+}
+
+async function keepAwake() {
+  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { wakeLock = null; }
+}
+
+export function openPrompter(doc, startAt, closed) {
+  onClose = closed;
+  root.hidden = false;
+  $('home').inert = true;
+  build(doc);
+  $('pMarkers').replaceChildren(new Option('부분으로 이동…', ''), ...marks.map((m, i) => new Option(m.name, String(i))));
+  $('pMode').value = settings.mode;
+  $('onlyPart').checked = false;
+  $('settings').hidden = true;
+  $('status').textContent = '';
+  findFrom = -1;
+  playing = false;
+  partEnd = null;
+  pos = Math.min(startAt, total);
+  layout();
+  document.fonts.ready.then(() => { if (!root.hidden) layout(); });
+  setButton();
+  lastFrame = performance.now();
+  cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(frame);
+  keepAwake();
+}
+
+function close() {
+  pause();
+  cancelAnimationFrame(raf);
+  wakeLock?.release().catch(() => {});
+  wakeLock = null;
+  root.hidden = true;
+  $('home').inert = false;
+  if (document.fullscreenElement) document.exitFullscreen();
+  onClose?.();
+}
+
+// ── 조작 ──
+$('pClose').onclick = close;
+$('pPlay').onclick = toggle;
+$('pPrev').onclick = prevSentence;
+$('pNext').onclick = nextSentence;
+$('slower').onclick = () => speed(-10);
+$('faster').onclick = () => speed(10);
+$('pMode').onchange = (e) => {
+  settings.mode = e.target.value;
+  saveSettings();
+  lastHeard = performance.now();
+  if (playing) startVoice();
+};
+$('pMarkers').onchange = (e) => {
+  if (e.target.value !== '') seek(marks[Number(e.target.value)].c);
+  e.target.value = '';
+  e.target.blur();
+};
+$('onlyPart').onchange = () => { $('onlyPart').blur(); updatePart();if ($('onlyPart').checked) $('status').textContent = `이 부분만: ${marks[currentMark()]?.name ?? '처음'}`; };
+const jump = () => {
+  const sec = parseTime($('jump').value);
+  if (sec === null) { $('status').textContent = '시간을 03:20 처럼 입력하세요'; return; }
+  pause();
+  seek((sec * settings.cpm) / 60);
+  $('jump').blur();
+};
+$('jumpBtn').onclick = jump;
+$('jump').onkeydown = (e) => { if (e.key === 'Enter') jump(); };
+$('pFindBtn').onclick = findWord;
+$('pFind').oninput = () => { findFrom = -1; };
+$('pFind').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) findWord(); };
+$('setBtn').onclick = () => { $('settings').hidden = !$('settings').hidden; };
+for (const input of document.querySelectorAll('[data-set]')) {
+  const key = input.dataset.set;
+  const check = input.type === 'checkbox';
+  if (check) input.checked = settings[key]; else input.value = settings[key];
+  input.oninput = () => {
+    settings[key] = check ? input.checked : Number(input.value);
+    saveSettings();
+    layout();
+  };
+  input.onchange = () => input.blur(); // 페달·키보드 조작이 계속 되도록
+}
+
+// 화면 밀기와 누르기
+let drag = null;
+stage.addEventListener('pointerdown', (e) => {
+  drag = { y: e.clientY, from: interpolate(points, pos, 'c', 'y'), moved: false };
+  stage.setPointerCapture(e.pointerId);
+});
+stage.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const dy = (e.clientY - drag.y) * (settings.mirrorY ? -1 : 1);
+  if (!drag.moved && Math.abs(dy) < 8) return;
+  drag.moved = true;
+  pos = Math.max(0, Math.min(total, interpolate(points, drag.from - dy, 'y', 'c')));
+  shownY = null;
+  ignoreBefore = Infinity;
+});
+stage.addEventListener('pointerup', () => {
+  if (drag?.moved) seek(pos); else if (drag) toggle();
+  drag = null;
+});
+stage.addEventListener('pointercancel', () => { if (drag?.moved) seek(pos); drag = null; });
+stage.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  seek(interpolate(points, interpolate(points, pos, 'c', 'y') + e.deltaY * (settings.mirrorY ? -1 : 1), 'y', 'c'));
+}, { passive: false });
+
+// 키보드·블루투스 페달
+document.addEventListener('keydown', (e) => {
+  if (root.hidden || e.metaKey || e.ctrlKey || /^(INPUT|SELECT)$/.test(e.target.tagName)) return;
+  const actions = {
+    ' ': toggle, Enter: toggle, PageDown: toggle, PageUp: prevSentence,
+    ArrowLeft: prevSentence, ArrowRight: nextSentence,
+    ArrowUp: () => speed(10), ArrowDown: () => speed(-10), Escape: close,
+  };
+  const act = actions[e.key];
+  if (!act) return;
+  e.preventDefault();
+  document.activeElement?.blur();
+  act();
+});
+
+addEventListener('resize', () => { if (!root.hidden) layout(); });
+document.addEventListener('visibilitychange', () => {
+  if (root.hidden) return;
+  if (document.hidden) pause(); else keepAwake();
+});

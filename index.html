@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="말따라">
+<meta name="theme-color" content="#14161a">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<title>말따라 프롬프터</title>
+</head>
+<body>
+
+<div id="home">
+  <aside>
+    <h1>말따라 프롬프터</h1>
+    <div class="row">
+      <button id="newBtn" class="primary">+ 새 원고</button>
+      <button id="importBtn">불러오기</button>
+      <input id="importFile" type="file" accept=".txt,.json,text/plain,application/json" hidden>
+    </div>
+    <ul id="list"></ul>
+    <div class="col">
+      <button id="testBtn">🎙 음성 인식 시험</button>
+      <button id="speedBtn">⏱ 내 말하기 속도 측정</button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="row titlebar">
+      <input id="title" placeholder="원고 제목" aria-label="원고 제목">
+      <button id="startBtn" class="primary">▶ 처음부터 촬영</button>
+      <button id="hereBtn">커서부터 촬영</button>
+    </div>
+    <div class="row toolbar" id="toolbar">
+      <button data-cmd="bold" title="굵게"><b>가</b></button>
+      <button data-cmd="italic" title="기울임"><i>가</i></button>
+      <span class="swatches">
+        <button data-color="#ffffff" style="--c:#ffffff" aria-label="흰색"></button>
+        <button data-color="#ffd84d" style="--c:#ffd84d" aria-label="노랑"></button>
+        <button data-color="#6ee787" style="--c:#6ee787" aria-label="초록"></button>
+        <button data-color="#6cc4ff" style="--c:#6cc4ff" aria-label="파랑"></button>
+        <button data-color="#ff7b72" style="--c:#ff7b72" aria-label="빨강"></button>
+      </span>
+      <input id="color" type="color" value="#ffd84d" aria-label="다른 색">
+      <select id="font" aria-label="글꼴"></select>
+      <button id="fontUp">글꼴 올리기</button>
+      <input id="fontFile" type="file" accept=".ttf,.otf,.woff,.woff2" hidden>
+      <button id="allBtn">전체 선택</button>
+      <button data-cmd="removeFormat">서식 지우기</button>
+      <button id="markBtn">＋ 부분 마커</button>
+      <button data-cmd="undo" aria-label="실행 취소">↶</button>
+      <button data-cmd="redo" aria-label="다시 실행">↷</button>
+    </div>
+    <div class="row findbar">
+      <input id="find" placeholder="찾을 글자" aria-label="찾을 글자">
+      <button id="findPrev">이전</button>
+      <button id="findNext">다음</button>
+      <input id="repl" placeholder="바꿀 글자" aria-label="바꿀 글자">
+      <button id="replOne">바꾸기</button>
+      <button id="replAll">모두 바꾸기</button>
+      <span id="findInfo" class="dim"></span>
+    </div>
+    <div class="row">
+      <select id="markers" aria-label="부분으로 이동"></select>
+      <span id="stats" class="dim"></span>
+      <span class="grow"></span>
+      <button id="txtBtn">말하는 글만 저장</button>
+      <button id="backupBtn">백업 저장</button>
+      <button id="delBtn" class="danger">원고 삭제</button>
+    </div>
+    <div id="editor" contenteditable="true" spellcheck="false" aria-label="원고 내용"></div>
+    <p class="dim hint">[대괄호] 안의 글은 촬영 지시로, 화면에만 보이고 시간·음성 인식·저장 글에서 빠집니다. <span id="saved"></span></p>
+  </main>
+</div>
+
+<div id="prompter" hidden>
+  <div id="stage">
+    <div id="content"></div>
+    <div id="guide"></div>
+  </div>
+  <div id="count" hidden></div>
+  <div id="status"></div>
+  <div id="controls">
+    <div class="row">
+      <button id="pClose">✕ 닫기</button>
+      <button id="pPrev">⏮ 앞 문장</button>
+      <button id="pPlay" class="primary big">▶ 시작</button>
+      <button id="pNext">다음 문장 ⏭</button>
+      <select id="pMode" aria-label="넘김 방식">
+        <option value="voice">음성 따라가기</option>
+        <option value="hybrid">혼합</option>
+        <option value="manual">수동</option>
+      </select>
+      <button id="slower">속도 −</button>
+      <output id="cpm"></output>
+      <button id="faster">속도 ＋</button>
+      <span id="time"></span>
+    </div>
+    <div class="row">
+      <select id="pMarkers" aria-label="부분 이동"></select>
+      <label class="chk"><input id="onlyPart" type="checkbox"> 이 부분만</label>
+      <input id="jump" placeholder="시간 03:20" inputmode="numbers-and-punctuation" aria-label="이동할 시간">
+      <button id="jumpBtn">이동</button>
+      <input id="pFind" placeholder="단어 찾기" aria-label="단어 찾기">
+      <button id="pFindBtn">찾기</button>
+      <button id="setBtn">⚙ 화면 설정</button>
+    </div>
+    <div id="settings" hidden>
+      <label>글자 크기 <input type="range" data-set="size" min="24" max="180" step="2"></label>
+      <label>줄 간격 <input type="range" data-set="line" min="1.1" max="2.2" step="0.05"></label>
+      <label>좌우 여백 <input type="range" data-set="margin" min="0" max="30" step="1"></label>
+      <label>읽는 줄 높이 <input type="range" data-set="guide" min="10" max="70" step="1"></label>
+      <label>카운트다운(초) <input type="range" data-set="countdown" min="0" max="10" step="1"></label>
+      <label class="chk"><input type="checkbox" data-set="mirrorX"> 좌우 반전</label>
+      <label class="chk"><input type="checkbox" data-set="mirrorY"> 상하 반전</label>
+      <label class="chk"><input type="checkbox" data-set="showGuide"> 기준선 표시</label>
+    </div>
+  </div>
+</div>
+
+<dialog id="testDlg">
+  <h2>음성 인식 시험</h2>
+  <p>평소 촬영 거리에서 <b>시작</b>을 누르고 아래 문장을 읽어 주세요.</p>
+  <blockquote id="sample">안녕하세요. 오늘은 교회 예배당에서 자주 놓치는 딜레이 스피커 선택과 앰프 매칭을 쉽게 알아보겠습니다. 끝까지 보시면 고장의 원인을 미리 막는 방법도 알 수 있습니다.</blockquote>
+  <div class="row">
+    <label>거리 <select id="dist"><option>2m</option><option>3.5m</option><option>5m</option></select></label>
+    <button id="testStart" class="primary">시작</button>
+    <button id="testStop">정지</button>
+  </div>
+  <p id="testState" class="dim">대기 중</p>
+  <div id="heard"></div>
+  <pre id="report"></pre>
+  <div class="row"><button id="copyReport">결과 복사</button><button data-close>닫기</button></div>
+</dialog>
+
+<dialog id="speedDlg">
+  <h2>내 말하기 속도 측정</h2>
+  <p>촬영할 때의 속도로 읽으세요. 읽기 직전에 <b>시작</b>, 마치면 <b>끝</b>을 누릅니다.</p>
+  <blockquote id="speedText">예배당의 음향은 좋은 장비 하나로 완성되지 않습니다. 공간의 울림을 이해하고, 스피커의 위치를 살피고, 앰프와 스피커의 용량을 알맞게 맞춰야 합니다. 그리고 무엇보다 정기적인 점검이 필요합니다. 작은 잡음 하나를 그냥 지나치면 주일 예배 한가운데에서 큰 고장으로 돌아올 수 있습니다. 오늘 영상에서는 현장에서 바로 확인할 수 있는 방법을 차근차근 살펴보겠습니다.</blockquote>
+  <div class="row"><button id="speedGo" class="primary">시작</button><span id="speedOut"></span></div>
+  <div class="row"><button data-close>닫기</button></div>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
