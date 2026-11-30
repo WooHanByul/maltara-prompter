@@ -5,6 +5,7 @@ import { countChars, formatTime, similarity } from './core.js';
 import { settings, saveSettings } from './settings.js';
 import { openPrompter } from './prompter.js';
 import { createRecognizer, voiceSupported } from './voice.js';
+import { initAssistant } from './assistant.js';
 
 const $ = (id) => document.getElementById(id);
 const editor = $('editor');
@@ -287,6 +288,15 @@ $('importFile').onchange = async (e) => {
 };
 
 $('newBtn').onclick = () => create();
+initAssistant({
+  // 여러 편은 1편이 목록 맨 위에 오도록 뒤에서부터 만든다
+  createScripts: async (list) => {
+    for (const s of [...list].reverse()) {
+      await create(s.title, s.html);
+      await new Promise((r) => setTimeout(r, 5));
+    }
+  },
+});
 $('delBtn').onclick = async () => {
   if (!current || !confirm(`'${current.title}' 원고를 삭제할까요? 되돌릴 수 없습니다.`)) return;
   clearTimeout(saveTimer);

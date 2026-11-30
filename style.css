@@ -67,3 +67,23 @@ dialog::backdrop { background:rgba(0,0,0,.7); }
 blockquote { margin:12px 0; padding:12px 16px; background:#000; border-radius:8px; font-size:20px; line-height:1.7; }
 #heard { min-height:60px; font-size:18px; color:#ffd84d; }
 pre { white-space:pre-wrap; font-size:13px; color:var(--dim); }
+
+dialog.wide { width:min(900px,96vw); max-height:94dvh; padding-top:0; }
+.ahead { position:sticky; top:0; background:var(--panel); padding:12px 0 6px; z-index:1; }
+.ahead h2 { margin:0; font-size:20px; }
+#aStatus { position:sticky; top:62px; margin:0; background:var(--panel); color:#ffd84d; z-index:1; }
+dialog section { border-top:1px solid var(--line); margin-top:14px; display:flex; flex-direction:column; gap:10px; align-items:stretch; }
+dialog section > button { align-self:flex-start; }
+dialog h3 { margin:14px 0 0; } dialog h4 { margin:6px 0 0; }
+dialog p { margin:4px 0; }
+textarea { width:100%; font:inherit; font-size:15px; line-height:1.5; color:var(--text); background:#000; border:1px solid var(--line); border-radius:8px; padding:10px; }
+summary { cursor:pointer; padding:6px 0; }
+details > .row, details > textarea { margin-bottom:8px; }
+.found, .sources { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+.found button { width:100%; text-align:left; }
+.sources li { display:flex; gap:8px; align-items:flex-start; background:#000; border-radius:8px; padding:4px 10px; }
+.sources details { flex:1; min-width:0; } .sources pre { max-height:200px; overflow:auto; }
+.levels { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:8px; }
+.levels label { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:4px 8px; border:1px solid var(--line); border-radius:8px; }
+.levels label.on { border-color:var(--accent); background:#24304a; }
+.warn { color:#ffb86b; font-size:13px; }

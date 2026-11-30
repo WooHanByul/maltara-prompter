@@ -24,6 +24,7 @@
     </div>
     <ul id="list"></ul>
     <div class="col">
+      <button id="assistBtn" class="primary">✍️ 원고 도우미</button>
       <button id="testBtn">🎙 음성 인식 시험</button>
       <button id="speedBtn">⏱ 내 말하기 속도 측정</button>
     </div>
@@ -144,6 +145,73 @@
   <blockquote id="speedText">예배당의 음향은 좋은 장비 하나로 완성되지 않습니다. 공간의 울림을 이해하고, 스피커의 위치를 살피고, 앰프와 스피커의 용량을 알맞게 맞춰야 합니다. 그리고 무엇보다 정기적인 점검이 필요합니다. 작은 잡음 하나를 그냥 지나치면 주일 예배 한가운데에서 큰 고장으로 돌아올 수 있습니다. 오늘 영상에서는 현장에서 바로 확인할 수 있는 방법을 차근차근 살펴보겠습니다.</blockquote>
   <div class="row"><button id="speedGo" class="primary">시작</button><span id="speedOut"></span></div>
   <div class="row"><button data-close>닫기</button></div>
+</dialog>
+
+<dialog id="assistDlg" class="wide">
+  <div class="row ahead">
+    <h2>원고 도우미</h2><span class="grow"></span>
+    <button id="aReset">새로 시작</button><button id="aClose">닫기</button>
+  </div>
+  <p id="aStatus" role="status"></p>
+  <details id="aPromptBox" hidden><summary>복사한 요청문 보기</summary><textarea id="aPrompt" rows="8" readonly></textarea></details>
+
+  <section>
+    <h3>1. 자료 넣기</h3>
+    <div class="row"><input id="aUrl" class="grow" type="url" placeholder="블로그 글 주소 (워드프레스)" aria-label="블로그 글 주소"><button id="aUrlBtn">글 가져오기</button></div>
+    <details><summary>내 블로그에서 찾기</summary>
+      <div class="row"><input id="aBlog" placeholder="블로그 주소" aria-label="블로그 주소" autocapitalize="off"><input id="aQuery" class="grow" placeholder="검색어 (비우면 최근 글)" aria-label="검색어"><button id="aSearchBtn">검색</button></div>
+      <ul id="aFound" class="found"></ul>
+    </details>
+    <details><summary>복사한 글 붙여넣기</summary>
+      <textarea id="aText" rows="5" aria-label="붙여넣을 글"></textarea><button id="aTextBtn">자료에 추가</button>
+    </details>
+    <ul id="aSources" class="sources"></ul>
+    <span id="aTotal" class="dim"></span>
+    <label>내 메모 (경험, 꼭 하고 싶은 말)<textarea id="aMemo" rows="3"></textarea></label>
+    <label>참고 링크 (한 줄에 하나, Claude가 읽도록 전달)<textarea id="aLinks" rows="2"></textarea></label>
+    <p class="dim">PDF나 사진 자료는 Claude 앱에서 요청문과 함께 첨부하세요.</p>
+  </section>
+
+  <section>
+    <h3>2. 설정</h3>
+    <div class="row"><select id="aPreset" aria-label="저장한 설정"></select><button id="aPresetSave">현재 설정 저장</button><button id="aPresetDel">지우기</button></div>
+    <div class="row">
+      <label>편당 길이 <select id="aMinutes"><option value="0">자동 제안</option><option value="3">3분</option><option value="5">5분</option><option value="8">8분</option><option value="10">10분</option><option value="15">15분</option><option value="20">20분</option></select></label>
+      <label>편 수 <select id="aParts"><option value="auto">자동 제안</option><option value="1">1편</option><option value="2">2편</option><option value="3">3편</option></select></label>
+      <label>문장 끝 <select id="aSpeech"><option>해요체</option><option>합니다체</option><option>해요체와 합니다체를 자연스럽게</option></select></label>
+    </div>
+    <h4>말투</h4><div id="aTones" class="levels"></div><p id="aWarn" class="warn"></p>
+    <h4>시청 대상</h4><div id="aAudiences" class="row"></div>
+    <input id="aAudienceMemo" placeholder="그 밖의 대상 (직접 입력)" aria-label="그 밖의 대상">
+    <h4>인트로</h4><div id="aIntroTones" class="levels"></div>
+    <div class="row"><label>여는 방식 <select id="aOpening"></select></label><label>길이(상한) <select id="aIntro"></select></label></div>
+    <h4>마무리</h4><div id="aEndings" class="row"></div>
+    <h4>점검</h4>
+    <div class="row"><label>내용 검증 <select id="aVerify"></select></label>
+      <label class="chk"><input id="aSuggest" type="checkbox"> 개선 제안 받기</label>
+      <label class="chk"><input id="aReadAloud" type="checkbox"> 영어·숫자를 읽는 대로 쓰기</label></div>
+    <p class="dim">"웹 검증"은 Claude 앱의 웹 검색을 켜고, "내 자료 대조"는 블로그 글을 넣은 Claude 프로젝트에서 보내세요.</p>
+  </section>
+
+  <section>
+    <h3>3. 구성안</h3>
+    <button id="aOutlineCopy" class="primary">① 구성안 요청문 복사</button>
+    <p class="dim">Claude 답변의 코드 상자를 복사해 와서 아래에 넣고, 자유롭게 고치세요. 반드시 넣을 줄에는 "꼭 포함"이라고 적습니다.</p>
+    <div class="row"><button id="aOutlinePaste">구성안 붙여넣기</button></div>
+    <textarea id="aOutline" rows="12" aria-label="구성안"></textarea>
+    <label>추가 요청<textarea id="aNotes" rows="2" placeholder="예: 인트로는 2번 후보, 3부의 사례를 늘려 줘"></textarea></label>
+  </section>
+
+  <section>
+    <h3>4. 원고</h3>
+    <button id="aScriptCopy" class="primary">② 원고 요청문 복사</button>
+    <p class="dim">같은 Claude 대화에 이어서 보내고, 답변의 코드 상자를 복사해 오세요.</p>
+    <div class="row"><button id="aResultPaste">원고 붙여넣기</button></div>
+    <textarea id="aResult" rows="8" aria-label="원고 결과"></textarea>
+    <pre id="aPreview"></pre>
+    <div id="aMemoBox" hidden><h4>검토 메모 (원고에는 들어가지 않음)</h4><pre id="aMemoOut"></pre></div>
+    <button id="aSave" class="primary">원고 목록에 저장</button>
+  </section>
 </dialog>
 
 <script type="module" src="js/main.js"></script>
