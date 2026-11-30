@@ -1,7 +1,7 @@
 // 촬영 화면. 위치(pos)는 "읽은 글자 수"로 관리하므로 글자 크기를 바꿔도 유지된다.
-import { splitDirections, countChars, buildIndex, matchPosition, interpolate, smoothDamp, formatTime, parseTime } from './core.js?v=4';
-import { settings, saveSettings } from './settings.js?v=4';
-import { createRecognizer } from './voice.js?v=4';
+import { splitDirections, countChars, buildIndex, matchPosition, relockPosition, interpolate, smoothDamp, formatTime, parseTime } from './core.js?v=5';
+import { settings, saveSettings } from './settings.js?v=5';
+import { createRecognizer } from './voice.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const root = $('prompter'), stage = $('stage'), content = $('content');
@@ -10,6 +10,7 @@ let words = [], marks = [], sentences = [0], points = [], index = null;
 let total = 0, pos = 0, shownY = null;
 let velocity = 0, matchedAt = 0, stageHeight = 0;
 let playing = false, partEnd = null, lastHeard = 0, ignoreBefore = 0;
+let moved = false; // 손으로 옮긴 뒤 아직 말을 다시 못 찾음
 let raf = 0, lastFrame = 0, countTimer = 0, recognizer = null, wakeLock = null, onClose = null;
 let findFrom = -1;
 
@@ -135,8 +136,14 @@ function startVoice() {
   recognizer = createRecognizer({
     onText: (recent) => {
       if (!playing || performance.now() < ignoreBefore) return;
-      const next = matchPosition(index, recent, pos);
+      let next = matchPosition(index, recent, pos);
+      if (next === null && (moved || performance.now() - lastHeard > 2500)) {
+        next = relockPosition(index, recent, pos);
+        if (next === null) { $('status').textContent = '🎙 위치 찾는 중 · 기준선 근처를 이어서 읽어 주세요'; return; }
+      }
       if (next === null) return;
+      moved = false;
+      $('status').textContent = '🎙 듣는 중';
       const to = Math.min(next, partEnd ?? total);
       if (Math.abs(to - pos) > 0.1) matchedAt = performance.now();
       pos = to;
@@ -163,6 +170,7 @@ function play() {
     countTimer = 0;
     $('count').hidden = true;
     playing = true;
+    moved = false;
     lastHeard = performance.now();
     setButton();
     startVoice();
@@ -196,8 +204,10 @@ function seek(c) {
   lastHeard = performance.now();
   matchedAt = 0;
   shownY = null;
-  ignoreBefore = performance.now() + 700;
-  if (playing && recognizer) startVoice(); // 이전에 들은 말은 버린다
+  ignoreBefore = performance.now() + 300;
+  moved = true;
+  // 마이크를 다시 켜면 아이패드에서 인식이 멈출 수 있어, 켠 채로 이전 말만 버린다
+  recognizer?.skip();
 }
 const prevSentence = () => seek([...sentences].reverse().find((c) => c < pos - 8) ?? 0);
 const nextSentence = () => seek(sentences.find((c) => c > pos + 0.5) ?? total);
@@ -322,7 +332,11 @@ stage.addEventListener('pointermove', (e) => {
   ignoreBefore = Infinity;
 });
 stage.addEventListener('pointerup', () => {
-  if (drag?.moved) seek(pos); else if (drag) toggle();
+  if (drag?.moved) seek(pos);
+  else if (drag) {
+    toggle();
+    if (!playing && !countTimer) $('status').textContent = '일시정지 · 화면을 누르면 이어집니다';
+  }
   drag = null;
 });
 stage.addEventListener('pointercancel', () => { if (drag?.moved) seek(pos); drag = null; });

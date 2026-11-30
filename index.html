@@ -9,7 +9,7 @@
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <title>말따라 프롬프터</title>
 </head>
 <body>
@@ -210,11 +210,11 @@
     <h3>4. 원고</h3>
     <ol class="steps">
       <li>구성안을 다 고쳤으면 <b>요청문 복사</b>를 누릅니다.</li>
-      <li>Claude의 <b>같은 대화</b>로 돌아가 붙여넣고 보냅니다.</li>
+      <li><b>Claude 앱 열기</b> → 구성안을 만든 <b>같은 대화</b>를 골라 붙여넣고 보냅니다. 새 대화가 보이면 앱의 목록에서 방금 대화를 누릅니다.</li>
       <li>답변의 코드 상자를 <b>복사</b>합니다.</li>
       <li>여기로 돌아와 <b>원고 붙여넣기</b> → <b>원고 목록에 저장</b>을 누릅니다.</li>
     </ol>
-    <div class="row"><button id="aScriptCopy" class="primary">② 원고 요청문 복사</button><a class="btn" href="https://claude.ai/recents" target="_blank" rel="noopener">Claude 대화 목록 ↗</a><button id="aResultPaste">원고 붙여넣기</button></div>
+    <div class="row"><button id="aScriptCopy" class="primary">② 원고 요청문 복사</button><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">Claude 앱 열기 ↗</a><button id="aResultPaste">원고 붙여넣기</button></div>
     <textarea id="aResult" rows="8" aria-label="원고 결과"></textarea>
     <pre id="aPreview"></pre>
     <div id="aMemoBox" hidden><h4>검토 메모 (원고에는 들어가지 않음)</h4><pre id="aMemoOut"></pre></div>
@@ -236,6 +236,6 @@
   addEventListener("unhandledrejection", (e) => show(e.reason?.message || e.reason));
 })();
 </script>
-<script type="module" src="js/main.js?v=4"></script>
+<script type="module" src="js/main.js?v=5"></script>
 </body>
 </html>

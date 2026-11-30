@@ -82,6 +82,25 @@ export function matchPosition(index, heard, pos) {
   return best ? index.ends[best.end] : null;
 }
 
+// 위치를 놓쳤을 때(손으로 옮긴 뒤, 한동안 일치가 없을 때) 앞뒤로 넓게 다시 찾는다.
+// 넓게 찾는 만큼 더 긴 말이 더 정확히 맞아야 한다.
+export function relockPosition(index, heard, pos) {
+  const tail = normalize(heard).slice(-24);
+  if (tail.length < 12) return null;
+  let at = index.ends.findIndex((e) => e > pos);
+  if (at < 0) at = index.ends.length;
+  const from = Math.max(0, at - 600);
+  const d = distances(tail, index.norm.slice(from, at + 600));
+  let best = null;
+  for (let j = 0; j < d.length; j++) {
+    const ratio = d[j] / tail.length;
+    if (ratio > 0.22) continue;
+    const score = ratio + Math.abs(from + j + 1 - at) / 4000; // 같은 말이면 가까운 곳
+    if (!best || score < best.score) best = { score, end: from + j };
+  }
+  return best ? index.ends[best.end] : null;
+}
+
 // 읽어야 할 문장이 얼마나 인식됐는지 0~100
 export function similarity(expected, heard) {
   const a = normalize(expected);
