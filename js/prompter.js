@@ -1,7 +1,9 @@
 // 촬영 화면. 위치(pos)는 "읽은 글자 수"로 관리하므로 글자 크기를 바꿔도 유지된다.
-import { splitDirections, countChars, buildIndex, matchPosition, relockPosition, interpolate, smoothDamp, formatTime, parseTime } from './core.js?v=7';
-import { settings, saveSettings } from './settings.js?v=7';
-import { createRecognizer } from './voice.js?v=7';
+import { splitDirections, countChars, buildIndex, matchPosition, relockPosition, interpolate, smoothDamp, formatTime, parseTime, formatTimecode, paceFrom, projectTotal } from './core.js?v=9';
+import { settings, saveSettings } from './settings.js?v=9';
+import { analyze } from './adlib.js?v=9';
+import { spokenText } from './doc.js?v=9';
+import { createRecognizer } from './voice.js?v=9';
 
 const $ = (id) => document.getElementById(id);
 const root = $('prompter'), stage = $('stage'), content = $('content');
@@ -12,6 +14,58 @@ let velocity = 0, matchedAt = 0, stageHeight = 0;
 let playing = false, partEnd = null, lastHeard = 0, ignoreBefore = 0;
 let voiceAt = 0, stale = false; // 마지막으로 인식 결과가 온 시각, 오래 소식이 없는지
 const STALE = 6000;
+// 촬영 중 들은 말을 구간별로 모은다. 손으로 옮길 때마다 구간을 나눠, 어디서 읽기 시작했는지 안다.
+let take = [], segStart = 0, segBase = 0, heardTotal = '';
+function flushSegment() {
+  const text = heardTotal.slice(segBase).trim();
+  if (text) take.push({ startPos: Math.round(segStart), text });
+  segBase = heardTotal.length;
+}
+export const getTake = () => take.map((s) => ({ ...s }));
+// 애드립을 촬영 중 화면에 바로 보여 준다 (원고 파일은 촬영 후 확인해서 고친다)
+let scriptSpoken = '', liveLines = new Map(), liveTimer = 0;
+function showLive(item) {
+  let line = liveLines.get(item.after);
+  if (line) {
+    if (item.text.length < line.textContent.length) return; // 말이 줄어드는 인식 수정은 따르지 않는다
+  } else {
+    let before = null;
+    if (item.after > 0) {
+      const w = words.find((x) => x.c + countChars(x.text) === item.after);
+      before = w?.el;
+      while (before && before.parentElement !== content) before = before.parentElement;
+      if (!before) return;
+    }
+    line = document.createElement('div');
+    line.className = 'live';
+    line.append(document.createElement('span'));
+    if (before) before.after(line); else content.prepend(line);
+    liveLines.set(item.after, line);
+  }
+  if (line.textContent !== item.text) { line.firstChild.textContent = item.text; measure(); }
+}
+function runLive() {
+  liveTimer = 0;
+  if (!settings.liveAdlib || !recognizer || !playing) return;
+  const heard = heardTotal.slice(segBase).trim().split(/\s+/).slice(-40);
+  if (heard.length < 2) return;
+  // 최근 말만 현재 위치 근처의 원고와 견준다
+  const found = analyze(scriptSpoken, [{ startPos: Math.max(0, pos - 320), text: heard.join(' ') }]);
+  for (const item of found.inserts) if (!item.retake) showLive(item);
+}
+function scheduleLive() { if (settings.liveAdlib && !liveTimer) liveTimer = setTimeout(runLive, 700); }
+// 타임코드: 첫 시작부터 흐르고(영상 촬영이 계속되므로 일시정지 중에도 흐름), 예상 종료는 읽는 속도로 계산
+let tcStart = null, trail = [], speedNow = 0, lastTc = 0;
+function updateTimecode(now) {
+  if (now - lastTc < 250) return;
+  lastTc = now;
+  const elapsed = tcStart === null ? 0 : (now - tcStart) / 1000;
+  const measured = settings.mode === 'manual' ? settings.cpm : paceFrom(trail, settings.cpm);
+  speedNow = settings.mode === 'manual' || !speedNow ? measured : speedNow * 0.8 + measured * 0.2;
+  setText('tcNow', formatTimecode(elapsed));
+  setText('tcEnd', formatTimecode(projectTotal(elapsed, (partEnd ?? total) - pos, speedNow)));
+  setText('tcSpeed', `분당 ${Math.round(speedNow)}자`);
+}
 let moved = false; // 손으로 옮긴 뒤 아직 말을 다시 못 찾음
 let raf = 0, lastFrame = 0, countTimer = 0, recognizer = null, wakeLock = null, onClose = null;
 let findFrom = -1;
@@ -80,6 +134,9 @@ function layout() {
   stage.style.transform = `scale(${settings.mirrorX ? -1 : 1}, ${settings.mirrorY ? -1 : 1})`;
   $('guide').style.top = `${settings.guide}%`;
   $('guide').hidden = !settings.showGuide;
+  $('timecode').hidden = !settings.showTimecode;
+  $('timecode').style.fontSize = `${settings.tcSize}px`;
+  $('timecode').style.transform = `scale(${settings.mirrorX ? -1 : 1}, ${settings.mirrorY ? -1 : 1})`; // 반사해서 볼 때도 읽히게
   measure();
   stageHeight = stage.clientHeight;
   shownY = null;
@@ -118,6 +175,11 @@ function frame(now) {
     const end = partEnd ?? total;
     if (pos >= end - 0.5) { pos = end; pause(); $('status').textContent = partEnd === null ? '끝까지 읽었습니다' : '이 부분이 끝났습니다'; }
   }
+  if (playing && now - (trail.at(-1)?.t ?? 0) >= 400) {
+    trail.push({ t: now, pos });
+    while (trail.length && now - trail[0].t > 25000) trail.shift();
+  }
+  updateTimecode(now);
   if (playing && recognizer && !stale && now - voiceAt > STALE) {
     stale = true;
     $('status').textContent = '🎙 대기 중 · 말해도 안 따라오면 화면을 한 번 누르세요 (카운트다운 후 다시 시작)';
@@ -140,7 +202,9 @@ function startVoice() {
   stopVoice();
   if (settings.mode === 'manual') { $('status').textContent = ''; return; }
   recognizer = createRecognizer({
-    onText: (recent) => {
+    onText: (recent, whole) => {
+      heardTotal = whole;
+      scheduleLive();
       voiceAt = performance.now();
       stale = false;
       if (!playing || performance.now() < ignoreBefore) return;
@@ -161,9 +225,18 @@ function startVoice() {
   });
   voiceAt = performance.now();
   stale = false;
+  heardTotal = '';
+  segBase = 0;
+  segStart = pos;
   recognizer.start();
 }
-function stopVoice() { recognizer?.stop(); recognizer = null; }
+function stopVoice() {
+  if (recognizer) flushSegment();
+  recognizer?.stop();
+  recognizer = null;
+  heardTotal = '';
+  segBase = 0;
+}
 
 function setButton() {
   $('pPlay').textContent = playing || countTimer ? '⏸ 일시정지' : '▶ 시작';
@@ -180,6 +253,7 @@ function play(minCount = 0) {
     countTimer = 0;
     $('count').hidden = true;
     playing = true;
+    tcStart ??= performance.now();
     moved = false;
     lastHeard = performance.now();
     setButton();
@@ -201,6 +275,7 @@ function pause() {
   $('count').hidden = true;
   playing = false;
   matchedAt = 0;
+  trail = [];
   stopVoice();
   $('status').textContent = '';
   setButton();
@@ -211,11 +286,13 @@ function reconnect() { pause(); play(1); }
 
 // 손으로 옮기면 그 위치부터 다시 따라간다
 function seek(c) {
+  flushSegment();
   pos = Math.max(0, Math.min(total, c));
   updatePart();
   lastHeard = performance.now();
   matchedAt = 0;
   shownY = null;
+  segStart = pos;
   ignoreBefore = performance.now() + 300;
   moved = true;
   // 마이크를 다시 켜면 아이패드에서 인식이 멈출 수 있어, 켠 채로 이전 말만 버린다
@@ -254,6 +331,10 @@ export function openPrompter(doc, startAt, closed) {
   onClose = closed;
   root.hidden = false;
   $('home').inert = true;
+  scriptSpoken = spokenText(doc);
+  liveLines = new Map();
+  clearTimeout(liveTimer);
+  liveTimer = 0;
   build(doc);
   $('pMarkers').replaceChildren(new Option('부분으로 이동…', ''), ...marks.map((m, i) => new Option(m.name, String(i))));
   $('pMode').value = settings.mode;
@@ -264,6 +345,14 @@ export function openPrompter(doc, startAt, closed) {
   playing = false;
   partEnd = null;
   pos = Math.min(startAt, total);
+  take = [];
+  tcStart = null;
+  trail = [];
+  speedNow = 0;
+  lastTc = 0;
+  heardTotal = '';
+  segBase = 0;
+  segStart = pos;
   layout();
   document.fonts.ready.then(() => { if (!root.hidden) layout(); });
   setButton();
@@ -274,6 +363,8 @@ export function openPrompter(doc, startAt, closed) {
 }
 
 function close() {
+  clearTimeout(liveTimer);
+  liveTimer = 0;
   pause();
   cancelAnimationFrame(raf);
   wakeLock?.release().catch(() => {});
@@ -286,6 +377,9 @@ function close() {
 
 // ── 조작 ──
 $('pClose').onclick = close;
+$('tcReset').onclick = () => { tcStart = playing ? performance.now() : null; lastTc = 0; };
+export const pausePrompter = () => { if (!root.hidden) pause(); };
+export const closePrompter = () => { if (!root.hidden) close(); };
 $('pPlay').onclick = toggle;
 $('pPrev').onclick = prevSentence;
 $('pNext').onclick = nextSentence;
@@ -362,7 +456,7 @@ stage.addEventListener('wheel', (e) => {
 
 // 키보드·블루투스 페달
 document.addEventListener('keydown', (e) => {
-  if (root.hidden || e.metaKey || e.ctrlKey || /^(INPUT|SELECT)$/.test(e.target.tagName)) return;
+  if (root.hidden || e.metaKey || e.ctrlKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.target.closest?.('dialog')) return;
   const actions = {
     ' ': toggle, Enter: toggle, PageDown: toggle, PageUp: prevSentence,
     ArrowLeft: prevSentence, ArrowRight: nextSentence,

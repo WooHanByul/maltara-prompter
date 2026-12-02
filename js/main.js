@@ -1,17 +1,20 @@
 // 원고 목록과 편집 화면
-import * as db from './db.js?v=7';
-import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=7';
-import { countChars, formatTime, similarity } from './core.js?v=7';
-import { settings, saveSettings } from './settings.js?v=7';
-import { openPrompter } from './prompter.js?v=7';
-import { createRecognizer, voiceSupported, voiceLog } from './voice.js?v=7';
-import { initAssistant } from './assistant.js?v=7';
+import * as db from './db.js?v=9';
+import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=9';
+import { countChars, formatTime, similarity } from './core.js?v=9';
+import { settings, saveSettings } from './settings.js?v=9';
+import { openPrompter, getTake, pausePrompter, closePrompter } from './prompter.js?v=9';
+import { initRetone } from './retone.js?v=9';
+import { initAdlib } from './adlibui.js?v=9';
+import { createRecognizer, voiceSupported, voiceLog } from './voice.js?v=9';
+import { initAssistant } from './assistant.js?v=9';
 
 const $ = (id) => document.getElementById(id);
 const editor = $('editor');
 let scripts = [];
 let current = null;
 let saveTimer = null;
+let adlib = null;
 
 const SAMPLE = '<h2 class="mk">인트로</h2><div>안녕하세요. 이 원고는 <b>연습용</b>입니다. <span style="color: rgb(255, 216, 77);">시작 버튼</span>을 누르고 천천히 읽어 보세요.</div><div>[카메라를 보며 미소]</div><div>말하는 속도에 맞춰 글이 따라 올라오는지 확인합니다.</div><h2 class="mk">본론</h2><div>음성 인식이 어려우면 넘김 방식을 혼합이나 수동으로 바꾸면 됩니다.</div><div>화면을 손가락으로 밀면 원하는 위치로 옮길 수 있습니다.</div><h2 class="mk">마무리</h2><div>끝까지 읽어 주셔서 감사합니다. 다음 영상에서 만나요.</div>';
 
@@ -76,6 +79,7 @@ async function create(title = '새 원고', html = '<div><br></div>') {
 }
 
 function refreshMeta() {
+  adlib?.refresh();
   const chars = countChars(spokenText(editor));
   $('stats').textContent = `읽는 글자 ${chars.toLocaleString()}자 · 예상 ${formatTime((chars / settings.cpm) * 60)} (분당 ${settings.cpm}자)`;
   const options = [new Option('부분 마커로 이동…', '')];
@@ -288,6 +292,22 @@ $('importFile').onchange = async (e) => {
 };
 
 $('newBtn').onclick = () => create();
+adlib = initAdlib({
+  script: () => current,
+  html: () => sanitize(editor.innerHTML),
+  create,
+  replace: (html) => { editor.innerHTML = sanitize(html); scheduleSave(); },
+  note: (text) => { $('saved').textContent = text; },
+});
+const retone = initRetone({
+  script: () => current,
+  html: () => sanitize(editor.innerHTML),
+  create,
+  replace: (html) => { editor.innerHTML = sanitize(html); scheduleSave(); },
+  pause: pausePrompter,
+  restart: () => { closePrompter(); start(false); }, // 새 글로 촬영 화면을 다시 연다
+});
+$('retoneBtn').onclick = () => retone.open();
 initAssistant({
   // 여러 편은 1편이 목록 맨 위에 오도록 뒤에서부터 만든다
   createScripts: async (list) => {
@@ -320,7 +340,7 @@ function caretChars() {
 async function start(fromCaret) {
   const at = fromCaret ? caretChars() : 0;
   editor.blur();
-  openPrompter(toElement(editor.innerHTML), at, refreshMeta);
+  openPrompter(toElement(editor.innerHTML), at, () => { refreshMeta(); adlib.afterShoot(getTake()); });
   save();
 }
 $('startBtn').onclick = () => start(false);

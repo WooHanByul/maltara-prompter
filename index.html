@@ -9,7 +9,7 @@
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=9">
 <title>말따라 프롬프터</title>
 </head>
 <body>
@@ -69,6 +69,7 @@
       <select id="markers" aria-label="부분으로 이동"></select>
       <span id="stats" class="dim"></span>
       <span class="grow"></span>
+      <button id="adlibBtn" disabled>🎤 애드립 확인</button>
       <button id="txtBtn">말하는 글만 저장</button>
       <button id="backupBtn">백업 저장</button>
       <button id="delBtn" class="danger">원고 삭제</button>
@@ -85,6 +86,10 @@
   </div>
   <div id="count" hidden></div>
   <div id="status"></div>
+  <div id="timecode" aria-hidden="true">
+    <div><span>경과 시간</span><b id="tcNow">00:00:00</b></div>
+    <div><span>예상 종료 <small id="tcSpeed"></small></span><b id="tcEnd">00:00:00</b></div>
+  </div>
   <div id="controls">
     <div class="row">
       <button id="pClose">✕ 닫기</button>
@@ -104,10 +109,13 @@
     <div class="row">
       <select id="pMarkers" aria-label="부분 이동"></select>
       <label class="chk"><input id="onlyPart" type="checkbox"> 이 부분만</label>
+      <label class="chk"><input type="checkbox" data-set="liveAdlib"> 애드립 바로 표시</label>
       <input id="jump" placeholder="시간 03:20" inputmode="numbers-and-punctuation" aria-label="이동할 시간">
       <button id="jumpBtn">이동</button>
       <input id="pFind" placeholder="단어 찾기" aria-label="단어 찾기">
       <button id="pFindBtn">찾기</button>
+      <button id="tcReset" title="타임코드를 0부터 다시">⏱ 0부터</button>
+      <button id="retoneBtn">🗣 어투 다시 쓰기</button>
       <button id="setBtn">⚙ 화면 설정</button>
     </div>
     <div id="settings" hidden>
@@ -120,9 +128,50 @@
       <label class="chk"><input type="checkbox" data-set="mirrorX"> 좌우 반전</label>
       <label class="chk"><input type="checkbox" data-set="mirrorY"> 상하 반전</label>
       <label class="chk"><input type="checkbox" data-set="showGuide"> 기준선 표시</label>
+      <label class="chk"><input type="checkbox" data-set="showTimecode"> 타임코드 표시</label>
+      <label>타임코드 크기 <input type="range" data-set="tcSize" min="16" max="90" step="2"></label>
     </div>
   </div>
 </div>
+
+<dialog id="retoneDlg" class="wide">
+  <div class="row ahead"><h2>어투 다시 쓰기</h2><span class="grow"></span><button id="rtClose">닫기</button></div>
+  <p id="rtStatus" role="status" class="warn"></p>
+  <details id="rtPromptBox" hidden><summary>복사한 요청문 보기</summary><textarea id="rtPrompt" rows="8" readonly></textarea></details>
+  <section>
+    <h3>1. 범위와 어투</h3>
+    <label>바꿀 범위 <select id="rtScope"></select></label>
+    <h4>말투</h4><div id="rtTones" class="levels"></div>
+    <label>문장 끝 <select id="rtSpeech"><option>해요체</option><option>합니다체</option><option>해요체와 합니다체를 자연스럽게</option></select></label>
+    <label>마음에 안 드는 점 (선택)<textarea id="rtNotes" rows="2" placeholder="예: 너무 딱딱하다, 문장이 길다, 농담이 어색하다"></textarea></label>
+  </section>
+  <section>
+    <h3>2. Claude에게 요청</h3>
+    <ol class="steps">
+      <li><b>요청문 복사</b> → <b>Claude 앱 열기</b> → 새 대화에 붙여넣고 보냅니다.</li>
+      <li>답변의 코드 상자를 <b>복사</b>하고 여기로 돌아와 <b>결과 붙여넣기</b>를 누릅니다.</li>
+      <li>아래에서 글 수를 확인하고 저장합니다. 저장하면 <b>촬영 화면이 새 원고로 다시 열립니다.</b></li>
+    </ol>
+    <div class="row"><button id="rtCopy" class="primary">요청문 복사</button><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">Claude 앱 열기 ↗</a><button id="rtPaste">결과 붙여넣기</button></div>
+    <textarea id="rtResult" rows="8" aria-label="다시 쓴 결과"></textarea>
+    <pre id="rtPreview"></pre>
+    <div class="row"><button id="rtNew" class="primary">새 원고로 저장하고 다시 시작</button><button id="rtHere">지금 원고를 바꾸고 다시 시작</button></div>
+    <p class="dim">새 원고로 저장하면 원본은 그대로 남습니다. 부분만 고쳤다면 나머지는 원본과 같습니다.</p>
+  </section>
+</dialog>
+
+<dialog id="adlibDlg" class="wide">
+  <div class="row ahead"><h2>촬영 후 애드립 확인</h2><span class="grow"></span><button id="adClose">닫기</button></div>
+  <p id="adInfo" class="dim"></p>
+  <ul id="adList" class="adlibs"></ul>
+  <details id="adSkipBox" hidden><summary></summary><ul id="adSkip" class="found"></ul></details>
+  <p id="adStatus" role="status" class="warn"></p>
+  <div class="row">
+    <button id="adNew" class="primary">선택한 애드립을 넣어 새 원고로 저장</button>
+    <button id="adHere">지금 원고에 바로 넣기</button>
+  </div>
+  <p class="dim">새 원고로 저장하면 원본은 그대로 남습니다. 끼운 말은 글자색은 그대로 두고 글자 뒤만 어두운 파란색으로 표시하며, 새 줄로 들어갑니다.</p>
+</dialog>
 
 <dialog id="testDlg">
   <h2>음성 인식 시험</h2>
@@ -236,6 +285,6 @@
   addEventListener("unhandledrejection", (e) => show(e.reason?.message || e.reason));
 })();
 </script>
-<script type="module" src="js/main.js?v=7"></script>
+<script type="module" src="js/main.js?v=9"></script>
 </body>
 </html>

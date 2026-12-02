@@ -1,5 +1,5 @@
 // 원고 HTML 다루기: 안전한 태그만 남기기, 말하는 글 추출
-import { splitDirections } from './core.js?v=7';
+import { splitDirections, countChars } from './core.js?v=9';
 
 const ALLOWED = new Set(['B', 'STRONG', 'I', 'EM', 'SPAN', 'FONT', 'DIV', 'P', 'BR', 'H2']);
 const BLOCK = new Set(['DIV', 'P', 'H2']);
@@ -15,7 +15,7 @@ export function sanitize(html) {
       if (!ALLOWED.has(node.tagName)) { clean(node, to); continue; }
       const el = document.createElement(node.tagName === 'FONT' ? 'span' : node.tagName);
       if (node.tagName === 'H2') el.className = 'mk';
-      for (const p of ['color', 'fontFamily', 'fontWeight', 'fontStyle']) {
+      for (const p of ['color', 'backgroundColor', 'fontFamily', 'fontWeight', 'fontStyle']) {
         if (node.style[p]) el.style[p] = node.style[p];
       }
       if (node.tagName === 'FONT') {
@@ -67,4 +67,81 @@ export function textToHtml(text) {
     el.append(div);
   }
   return el.innerHTML;
+}
+
+// 읽는 글자 위치(after) 뒤에 새 줄로 말을 끼운다. items: [{after, text}]
+export function insertAfterChars(html, items) {
+  const root = toElement(html);
+  const kids = [...root.childNodes];
+  const ends = [];
+  let sum = 0;
+  for (const kid of kids) {
+    const box = document.createElement('div');
+    box.append(kid.cloneNode(true));
+    sum += countChars(spokenText(box));
+    ends.push(sum);
+  }
+  const at = (after) => {
+    if (after <= 0) return -1;
+    const k = ends.findIndex((e) => e >= after);
+    return k < 0 ? kids.length - 1 : k;
+  };
+  const last = new Map();
+  for (const item of [...items].sort((a, b) => a.after - b.after)) {
+    const line = document.createElement('div');
+    const mark = document.createElement('span');
+    mark.style.backgroundColor = '#1e3a5f'; // 끼운 말은 글자색은 그대로, 글자 뒤만 어두운 파란색
+    mark.textContent = item.text;
+    line.append(mark);
+    const k = at(item.after);
+    const prev = last.get(k);
+    if (prev) prev.after(line);
+    else if (!kids.length) root.append(line);
+    else if (k < 0) root.prepend(line);
+    else kids[k].after(line);
+    last.set(k, line);
+  }
+  return root.innerHTML;
+}
+
+// 부분(마커) 번호로 구간을 정한다. section 이 null 이면 전체
+function sectionRange(kids, section) {
+  if (section === null) return [0, kids.length];
+  const marks = kids.map((n, i) => (n.classList?.contains('mk') ? i : -1)).filter((i) => i >= 0);
+  if (marks[section] === undefined) return [0, 0];
+  return [marks[section] + 1, marks[section + 1] ?? kids.length];
+}
+
+// Claude 에게 보낼 글: 마커는 "## 이름", 굵게는 **…**, [촬영 지시]는 그대로
+export function scriptToPlain(html, section = null) {
+  const kids = [...toElement(html).childNodes];
+  const [from, to] = sectionRange(kids, section);
+  const inline = (node) => {
+    let out = '';
+    for (const n of node.childNodes) {
+      if (n.nodeType === Node.TEXT_NODE) out += n.textContent;
+      else if (n.tagName === 'BR') out += '\n';
+      else if (/^(B|STRONG)$/.test(n.tagName)) out += `**${inline(n)}**`;
+      else out += inline(n);
+    }
+    return out;
+  };
+  return kids.slice(from, to).map((n) => {
+    if (n.nodeType === Node.TEXT_NODE) return n.textContent;
+    return n.classList?.contains('mk') ? `## ${n.textContent}` : inline(n);
+  }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+// 한 부분의 본문만 새 글로 바꾼다 (부분 이름은 그대로)
+export function replaceSection(html, section, bodyHtml) {
+  const root = toElement(html);
+  const kids = [...root.childNodes];
+  const [from, to] = sectionRange(kids, section);
+  if (from === 0 && to === 0) return html;
+  const add = toElement(bodyHtml);
+  if (add.firstElementChild?.classList.contains('mk')) add.firstElementChild.remove();
+  const after = kids[from - 1];
+  kids.slice(from, to).forEach((n) => n.remove());
+  after.after(...add.childNodes);
+  return root.innerHTML;
 }

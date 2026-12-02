@@ -140,3 +140,23 @@ export function smoothDamp(value, target, velocity, time, dt) {
   const temp = (velocity + omega * change) * dt;
   return { value: target + (change + temp) * decay, velocity: (velocity - omega * temp) * decay };
 }
+
+// 00:00:00 (시:분:초)
+export function formatTimecode(sec) {
+  const s = Math.max(0, Math.round(sec));
+  const two = (n) => String(n).padStart(2, '0');
+  return `${two(Math.floor(s / 3600))}:${two(Math.floor((s % 3600) / 60))}:${two(s % 60)}`;
+}
+
+// 최근 읽은 속도(분당 글자). trail: [{t(ms), pos}]. 충분히 읽지 않았으면 fallback
+export function paceFrom(trail, fallback) {
+  if (trail.length < 2) return fallback;
+  const a = trail[0], b = trail[trail.length - 1];
+  const sec = (b.t - a.t) / 1000;
+  const chars = b.pos - a.pos;
+  if (sec < 6 || chars < 8) return fallback;
+  return Math.max(80, Math.min(700, (chars / sec) * 60));
+}
+
+// 끝까지 읽었을 때의 타임코드: 지금까지 흐른 시간 + 남은 글자 / 속도
+export const projectTotal = (elapsedSec, remainingChars, cpm) => elapsedSec + (Math.max(0, remainingChars) / cpm) * 60;

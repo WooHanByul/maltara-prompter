@@ -1,0 +1,98 @@
+// 촬영이 끝난 뒤 애드립을 확인하고 원고에 넣는 화면
+import { analyze } from './adlib.js?v=9';
+import { toElement, spokenText, insertAfterChars } from './doc.js?v=9';
+
+const $ = (id) => document.getElementById(id);
+const keyOf = (id) => `maltara-take-${id}`;
+const read = (id) => { try { return JSON.parse(localStorage.getItem(keyOf(id))); } catch { return null; } };
+const write = (id, take) => { try { localStorage.setItem(keyOf(id), JSON.stringify(take)); } catch { /* 저장 공간 부족: 이번 확인에만 쓴다 */ } };
+const forget = (id) => { try { localStorage.removeItem(keyOf(id)); } catch { /* 무시 */ } };
+const shorten = (s, n) => (s.length > n ? `${s.slice(0, n)}…` : s);
+
+// api: { script(), html(), create(title, html), replace(html), shot() }
+export function initAdlib(api) {
+  const dialog = $('adlibDlg');
+  let found = null;
+
+  const refresh = () => {
+    const s = api.script();
+    const take = s && read(s.id);
+    $('adlibBtn').disabled = !take;
+    $('adlibBtn').title = take ? '마지막 촬영에서 들은 말을 원고와 견줍니다' : '촬영하면 활성화됩니다';
+  };
+
+  function render(take) {
+    found = analyze(spokenText(toElement(api.html())), take.segments);
+    const { inserts, skipped } = found;
+    const when = new Date(take.at).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' });
+    $('adInfo').textContent = inserts.length
+      ? `${when} 촬영에서 원고에 없는 말 ${inserts.length}곳을 찾았습니다. 넣을 것만 남기고, 글은 고쳐도 됩니다. 인식이 틀린 글자가 섞여 있을 수 있습니다.`
+      : `${when} 촬영에서 원고에 없는 말을 찾지 못했습니다.`;
+    $('adList').replaceChildren(...inserts.map((item) => {
+      const check = Object.assign(document.createElement('input'), { type: 'checkbox', checked: !item.retake });
+      const box = Object.assign(document.createElement('textarea'), { value: item.text, rows: 2 });
+      const where = document.createElement('div');
+      where.className = 'dim';
+      where.textContent = item.where ? `「${shorten(item.where, 40)}」 뒤에` : '원고 맨 앞에';
+      const label = document.createElement('label');
+      label.className = 'chk';
+      label.append(check, item.retake ? '넣기 (원고를 다시 읽은 것으로 보여 기본은 안 넣음)' : '넣기');
+      const li = document.createElement('li');
+      li.append(where, box, label);
+      li.get = () => (check.checked && box.value.trim() ? { after: item.after, text: box.value.trim() } : null);
+      return li;
+    }));
+    $('adSkipBox').hidden = !skipped.length;
+    $('adSkip').replaceChildren(...skipped.map((s) => {
+      const li = document.createElement('li');
+      li.textContent = shorten(s.text, 70);
+      return li;
+    }));
+    $('adSkipBox').firstElementChild.textContent = `읽지 않고 넘어간 부분 ${skipped.length}곳 (참고)`;
+    $('adNew').disabled = $('adHere').disabled = !inserts.length;
+    $('adStatus').textContent = '';
+  }
+
+  const chosen = () => [...$('adList').children].map((li) => li.get()).filter(Boolean);
+
+  $('adlibBtn').onclick = () => {
+    const s = api.script();
+    const take = s && read(s.id);
+    if (!take) return;
+    render(take);
+    dialog.showModal();
+  };
+  $('adClose').onclick = () => dialog.close();
+  $('adNew').onclick = async () => {
+    const items = chosen();
+    if (!items.length) { $('adStatus').textContent = '넣을 애드립을 선택해 주세요.'; return; }
+    const title = `${api.script().title} (촬영본)`;
+    await api.create(title, insertAfterChars(api.html(), items));
+    dialog.close();
+    api.note(`'${title}' 원고로 저장했습니다. 원본은 그대로 남아 있습니다.`);
+  };
+  $('adHere').onclick = () => {
+    const items = chosen();
+    if (!items.length) { $('adStatus').textContent = '넣을 애드립을 선택해 주세요.'; return; }
+    if (!confirm('지금 원고에 애드립을 직접 넣습니다. 원본은 남지 않습니다. 계속할까요?')) return;
+    api.replace(insertAfterChars(api.html(), items));
+    forget(api.script().id);
+    dialog.close();
+    refresh();
+  };
+
+  return {
+    refresh,
+    // 촬영 화면을 닫을 때: 들은 말을 저장하고, 애드립이 있으면 확인 화면을 연다
+    afterShoot(segments) {
+      const s = api.script();
+      if (!s || !segments.length) { refresh(); return; }
+      const take = { at: Date.now(), segments };
+      write(s.id, take);
+      refresh();
+      render(take);
+      if (found.inserts.length) dialog.showModal();
+      else api.note('이번 촬영에서 원고에 없는 말은 찾지 못했습니다.');
+    },
+  };
+}
