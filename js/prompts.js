@@ -22,6 +22,14 @@ export const DEFAULT_OPTIONS = {
 
 const LEVEL = { 25: '살짝', 50: '보통', 75: '강하게', 100: '아주 강하게' };
 const levels = (map) => Object.entries(map).filter(([, v]) => v > 0).map(([k, v]) => `${k} ${v}%(${LEVEL[v] || ''})`).join(', ') || '지정 없음';
+// 문장 끝 선택. 섞을 때는 비율을 문장 수로 정해 해요체가 넘치지 않게 한다
+export const SPEECH = ['해요체', '합니다체', '합니다체 7 : 해요체 3', '해요체 7 : 합니다체 3', '합니다체 5 : 해요체 5'];
+export const speechOf = (v) => (SPEECH.includes(v) ? v : v && v.includes('자연스럽게') ? SPEECH[2] : DEFAULT_OPTIONS.speech);
+export function speechRule(v) {
+  const m = speechOf(v).match(/^(합니다체|해요체) (\d) : (합니다체|해요체) (\d)$/);
+  if (!m) return speechOf(v);
+  return `${m[1]} ${m[2]} : ${m[3]} ${m[4]} (문장 수 기준 비율. 두 문체를 섞되 ${m[3]} 문장은 전체의 ${Number(m[4]) * 10}%를 넘기지 않는다. ${m[3]}는 연이어 두 문장까지만 쓰고, 가볍게 덧붙이는 말·질문·맺는 말에 쓴다. 다 쓴 뒤 문장 끝을 세어 비율이 맞는지 확인하고 어긋나면 고쳐서 내보낸다)`;
+}
 export const secondsLabel = (s) => (s < 60 ? `${s}초` : `${Math.floor(s / 60)}분${s % 60 ? ` ${s % 60}초` : ''}`);
 
 function settingsText(o, cpm) {
@@ -37,7 +45,7 @@ function settingsText(o, cpm) {
     `- 편 수: ${parts}`,
     `- 시청 대상: ${audiences}`,
     `- 말투 비중(각 항목은 서로 독립된 강도): ${levels(o.tones)}`,
-    `- 문장 끝: ${o.speech}`,
+    `- 문장 끝: ${speechRule(o.speech)}`,
     `- 인트로 분위기: ${levels(o.introTones)}`,
     `- 인트로 여는 방식: ${o.opening}`,
     `- 인트로 길이: 최대 ${secondsLabel(o.introSeconds)} (약 ${Math.round((o.introSeconds / 60) * cpm)}자 이내). 상한일 뿐이니 억지로 채우지 않는다`,
@@ -129,7 +137,7 @@ ${scope}
 
 # 바꿀 어투
 - 말투 비중(각 항목은 서로 독립된 강도): ${levels(tones)}
-- 문장 끝: ${speech}
+- 문장 끝: ${speechRule(speech)}
 ${notes.trim() ? `- 내가 느낀 문제: ${notes.trim()}\n` : ''}
 # 지킬 것
 - 사실, 숫자, 이름, 순서, 문단 구성은 바꾸지 않는다. 내용을 더하거나 빼지 않는다. 분량은 ±10% 이내.

@@ -1,8 +1,8 @@
 // 원고 도우미 화면: 자료 → 설정 → 구성안 → 원고
-import * as P from './prompts.js?v=9';
-import { settings } from './settings.js?v=9';
-import { countChars, formatTime } from './core.js?v=9';
-import { toElement, spokenText } from './doc.js?v=9';
+import * as P from './prompts.js?v=10';
+import { settings } from './settings.js?v=10';
+import { countChars, formatTime } from './core.js?v=10';
+import { toElement, spokenText } from './doc.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 const EMPTY = () => ({ sources: [], memo: '', links: '', outline: '', notes: '', result: '' });
@@ -156,6 +156,7 @@ function warnTones() {
 const SIMPLE = { aMinutes: ['minutes', Number], aParts: ['parts', String], aSpeech: ['speech', String], aOpening: ['opening', String], aIntro: ['introSeconds', Number], aVerify: ['verify', String], aAudienceMemo: ['audienceMemo', String], aSuggest: ['suggest'], aReadAloud: ['readAloud'] };
 
 function renderOptions() {
+  options.speech = P.speechOf(options.speech);
   for (const [id, [key]] of Object.entries(SIMPLE)) {
     const input = $(id);
     if (input.type === 'checkbox') input.checked = options[key]; else input.value = options[key];

@@ -1,6 +1,6 @@
 // 촬영이 끝난 뒤 애드립을 확인하고 원고에 넣는 화면
-import { analyze } from './adlib.js?v=9';
-import { toElement, spokenText, insertAfterChars } from './doc.js?v=9';
+import { analyze } from './adlib.js?v=10';
+import { toElement, spokenText, insertAfterChars } from './doc.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 const keyOf = (id) => `maltara-take-${id}`;
@@ -12,7 +12,8 @@ const shorten = (s, n) => (s.length > n ? `${s.slice(0, n)}…` : s);
 // api: { script(), html(), create(title, html), replace(html), shot() }
 export function initAdlib(api) {
   const dialog = $('adlibDlg');
-  let found = null;
+  let found = null, armed = false;
+  const disarm = () => { armed = false; $('adHere').textContent = '지금 원고에 바로 넣기'; };
 
   const refresh = () => {
     const s = api.script();
@@ -51,6 +52,7 @@ export function initAdlib(api) {
     $('adSkipBox').firstElementChild.textContent = `읽지 않고 넘어간 부분 ${skipped.length}곳 (참고)`;
     $('adNew').disabled = $('adHere').disabled = !inserts.length;
     $('adStatus').textContent = '';
+    disarm();
   }
 
   const chosen = () => [...$('adList').children].map((li) => li.get()).filter(Boolean);
@@ -74,8 +76,15 @@ export function initAdlib(api) {
   $('adHere').onclick = () => {
     const items = chosen();
     if (!items.length) { $('adStatus').textContent = '넣을 애드립을 선택해 주세요.'; return; }
-    if (!confirm('지금 원고에 애드립을 직접 넣습니다. 원본은 남지 않습니다. 계속할까요?')) return;
+    // 아이패드에서 기본 확인 창이 막히는 일이 있어, 창 안에서 한 번 더 눌러 확인한다
+    if (!armed) {
+      armed = true;
+      $('adHere').textContent = '한 번 더 누르면 원본에 직접 넣습니다';
+      $('adStatus').textContent = '원본은 남지 않습니다. 원본을 두려면 "새 원고로 저장"을 누르세요.';
+      return;
+    }
     api.replace(insertAfterChars(api.html(), items));
+    api.note(`애드립 ${items.length}곳을 원고에 넣었습니다. (파란 배경 글자)`);
     forget(api.script().id);
     dialog.close();
     refresh();

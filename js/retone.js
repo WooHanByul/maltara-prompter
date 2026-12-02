@@ -1,8 +1,8 @@
 // 촬영 대기 중에 어투를 다시 쓰는 화면 (Claude 앱에 요청문을 보내고 결과를 받아 온다)
-import * as P from './prompts.js?v=9';
-import { toElement, scriptToPlain, replaceSection } from './doc.js?v=9';
-import { countChars, formatTime } from './core.js?v=9';
-import { settings } from './settings.js?v=9';
+import * as P from './prompts.js?v=10';
+import { toElement, scriptToPlain, replaceSection } from './doc.js?v=10';
+import { countChars, formatTime } from './core.js?v=10';
+import { settings } from './settings.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
@@ -16,7 +16,7 @@ export function initRetone(api) {
   // 처음에는 원고 도우미에서 고른 말투를 이어받는다
   const state = {
     tones: { ...(base.tones || P.DEFAULT_OPTIONS.tones) },
-    speech: base.speech || P.DEFAULT_OPTIONS.speech,
+    speech: P.speechOf(base.speech),
     notes: '',
     ...read('maltara-retone', {}),
   };
@@ -118,7 +118,7 @@ export function initRetone(api) {
       api.pause();
       const marks = [...toElement(api.html()).querySelectorAll('.mk')].map((m) => m.textContent || '이름 없음');
       $('rtScope').replaceChildren(new Option('전체 원고', 'all'), ...marks.map((name, i) => new Option(`부분: ${name}`, String(i))));
-      $('rtSpeech').value = state.speech;
+      $('rtSpeech').value = state.speech = P.speechOf(state.speech);
       $('rtNotes').value = state.notes;
       $('rtResult').value = '';
       $('rtPreview').textContent = '';

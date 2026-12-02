@@ -1,13 +1,13 @@
 // 원고 목록과 편집 화면
-import * as db from './db.js?v=9';
-import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=9';
-import { countChars, formatTime, similarity } from './core.js?v=9';
-import { settings, saveSettings } from './settings.js?v=9';
-import { openPrompter, getTake, pausePrompter, closePrompter } from './prompter.js?v=9';
-import { initRetone } from './retone.js?v=9';
-import { initAdlib } from './adlibui.js?v=9';
-import { createRecognizer, voiceSupported, voiceLog } from './voice.js?v=9';
-import { initAssistant } from './assistant.js?v=9';
+import * as db from './db.js?v=10';
+import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=10';
+import { countChars, formatTime, similarity } from './core.js?v=10';
+import { settings, saveSettings } from './settings.js?v=10';
+import { openPrompter, getTake, pausePrompter, closePrompter } from './prompter.js?v=10';
+import { initRetone } from './retone.js?v=10';
+import { initAdlib } from './adlibui.js?v=10';
+import { createRecognizer, voiceSupported, voiceLog } from './voice.js?v=10';
+import { initAssistant } from './assistant.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 const editor = $('editor');
@@ -296,7 +296,11 @@ adlib = initAdlib({
   script: () => current,
   html: () => sanitize(editor.innerHTML),
   create,
-  replace: (html) => { editor.innerHTML = sanitize(html); scheduleSave(); },
+  replace: (html) => {
+    editor.innerHTML = sanitize(html);
+    scheduleSave();
+    editor.querySelector('span[style*="background"]')?.scrollIntoView({ block: 'center' });
+  },
   note: (text) => { $('saved').textContent = text; },
 });
 const retone = initRetone({

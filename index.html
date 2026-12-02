@@ -9,7 +9,7 @@
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <title>말따라 프롬프터</title>
 </head>
 <body>
@@ -142,7 +142,7 @@
     <h3>1. 범위와 어투</h3>
     <label>바꿀 범위 <select id="rtScope"></select></label>
     <h4>말투</h4><div id="rtTones" class="levels"></div>
-    <label>문장 끝 <select id="rtSpeech"><option>해요체</option><option>합니다체</option><option>해요체와 합니다체를 자연스럽게</option></select></label>
+    <label>문장 끝 <select id="rtSpeech"><option>해요체</option><option>합니다체</option><option>합니다체 7 : 해요체 3</option><option>해요체 7 : 합니다체 3</option><option>합니다체 5 : 해요체 5</option></select></label>
     <label>마음에 안 드는 점 (선택)<textarea id="rtNotes" rows="2" placeholder="예: 너무 딱딱하다, 문장이 길다, 농담이 어색하다"></textarea></label>
   </section>
   <section>
@@ -227,7 +227,7 @@
     <div class="row">
       <label>편당 길이 <select id="aMinutes"><option value="0">자동 제안</option><option value="3">3분</option><option value="5">5분</option><option value="8">8분</option><option value="10">10분</option><option value="15">15분</option><option value="20">20분</option></select></label>
       <label>편 수 <select id="aParts"><option value="auto">자동 제안</option><option value="1">1편</option><option value="2">2편</option><option value="3">3편</option></select></label>
-      <label>문장 끝 <select id="aSpeech"><option>해요체</option><option>합니다체</option><option>해요체와 합니다체를 자연스럽게</option></select></label>
+      <label>문장 끝 <select id="aSpeech"><option>해요체</option><option>합니다체</option><option>합니다체 7 : 해요체 3</option><option>해요체 7 : 합니다체 3</option><option>합니다체 5 : 해요체 5</option></select></label>
     </div>
     <h4>말투</h4><div id="aTones" class="levels"></div><p id="aWarn" class="warn"></p>
     <h4>시청 대상</h4><div id="aAudiences" class="row"></div>
@@ -285,6 +285,6 @@
   addEventListener("unhandledrejection", (e) => show(e.reason?.message || e.reason));
 })();
 </script>
-<script type="module" src="js/main.js?v=9"></script>
+<script type="module" src="js/main.js?v=10"></script>
 </body>
 </html>

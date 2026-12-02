@@ -1,9 +1,9 @@
 // 촬영 화면. 위치(pos)는 "읽은 글자 수"로 관리하므로 글자 크기를 바꿔도 유지된다.
-import { splitDirections, countChars, buildIndex, matchPosition, relockPosition, interpolate, smoothDamp, formatTime, parseTime, formatTimecode, paceFrom, projectTotal } from './core.js?v=9';
-import { settings, saveSettings } from './settings.js?v=9';
-import { analyze } from './adlib.js?v=9';
-import { spokenText } from './doc.js?v=9';
-import { createRecognizer } from './voice.js?v=9';
+import { splitDirections, countChars, buildIndex, matchPosition, relockPosition, interpolate, smoothDamp, formatTime, parseTime, formatTimecode, paceFrom, projectTotal } from './core.js?v=10';
+import { settings, saveSettings } from './settings.js?v=10';
+import { analyze } from './adlib.js?v=10';
+import { spokenText } from './doc.js?v=10';
+import { createRecognizer } from './voice.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 const root = $('prompter'), stage = $('stage'), content = $('content');
@@ -47,7 +47,7 @@ function showLive(item) {
 function runLive() {
   liveTimer = 0;
   if (!settings.liveAdlib || !recognizer || !playing) return;
-  const heard = heardTotal.slice(segBase).trim().split(/\s+/).slice(-40);
+  const heard = heardTotal.slice(segBase).trim().split(/\s+/).slice(-41, -1); // 끝 단어는 아직 말하는 중일 수 있어 뺀다
   if (heard.length < 2) return;
   // 최근 말만 현재 위치 근처의 원고와 견준다
   const found = analyze(scriptSpoken, [{ startPos: Math.max(0, pos - 320), text: heard.join(' ') }]);
