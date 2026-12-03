@@ -1,5 +1,5 @@
 // 원고 HTML 다루기: 안전한 태그만 남기기, 말하는 글 추출
-import { splitDirections, countChars } from './core.js?v=11';
+import { splitDirections, countChars } from './core.js?v=12';
 
 const ALLOWED = new Set(['B', 'STRONG', 'I', 'EM', 'SPAN', 'FONT', 'DIV', 'P', 'BR', 'H2']);
 const BLOCK = new Set(['DIV', 'P', 'H2']);
@@ -102,7 +102,33 @@ function cutChars(root, cuts, skip) {
   }
 }
 
-// 읽는 글자 위치(after) 뒤에 새 줄로 말을 끼우고, 읽지 않은 부분(cuts)을 뺀다. items: [{after, text}], cuts: [{from, to}]
+// 읽는 글자 위치 after 에서 글을 둘로 나눠 그 사이에 mark 를 끼운다. 못 찾으면 false
+function insertInline(root, after, mark, skip) {
+  const state = { inDir: false };
+  let c = 0;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (n.parentElement?.closest('.mk') || [...skip].some((el) => el.contains(n))) continue;
+    let off = 0;
+    for (const part of splitDirections(n.textContent, state)) {
+      if (part.dir) { off += part.text.length; continue; }
+      for (const ch of part.text) {
+        off += ch.length;
+        if (/\s/.test(ch)) continue;
+        if (++c !== after) continue;
+        const rest = n.splitText(off);
+        const gap = (t) => document.createTextNode(t);
+        rest.before(gap(' '), mark);
+        if (rest.textContent && !/^\s/.test(rest.textContent)) rest.before(gap(' '));
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+// 읽는 글자 위치(after)에 말을 끼우고, 읽지 않은 부분(cuts)을 뺀다. items: [{after, text}], cuts: [{from, to}]
+// 줄 중간이면 그 자리에 바로, 줄 끝이면 새 줄로 넣는다
 export function insertAfterChars(html, items, cuts = []) {
   const root = toElement(html);
   const kids = [...root.childNodes];
@@ -119,14 +145,23 @@ export function insertAfterChars(html, items, cuts = []) {
     const k = ends.findIndex((e) => e >= after);
     return k < 0 ? kids.length - 1 : k;
   };
-  const last = new Map();
-  const added = [];
-  for (const item of [...items].sort((a, b) => a.after - b.after)) {
-    const line = document.createElement('div');
+  const makeMark = (text) => {
     const mark = document.createElement('span');
     mark.style.backgroundColor = '#1e3a5f'; // 끼운 말은 글자색은 그대로, 글자 뒤만 어두운 파란색
-    mark.textContent = item.text;
-    line.append(mark);
+    mark.textContent = text;
+    return mark;
+  };
+  const last = new Map();
+  const added = [];
+  const sorted = [...items].sort((a, b) => a.after - b.after);
+  const inline = [], blocks = [];
+  for (const item of sorted) {
+    const k = at(item.after);
+    (k >= 0 && ends[k] > item.after ? inline : blocks).push(item);
+  }
+  for (const item of blocks) {
+    const line = document.createElement('div');
+    line.append(makeMark(item.text));
     const k = at(item.after);
     const prev = last.get(k);
     if (prev) prev.after(line);
@@ -135,6 +170,12 @@ export function insertAfterChars(html, items, cuts = []) {
     else kids[k].after(line);
     last.set(k, line);
     added.push(line);
+  }
+  // 뒤쪽부터 끼워야 앞쪽 글자 위치가 밀리지 않는다 (끼운 글은 세지 않는다)
+  for (const item of inline.reverse()) {
+    const mark = makeMark(item.text);
+    if (insertInline(root, item.after, mark, added)) added.push(mark);
+    else { const line = document.createElement('div'); line.append(mark); root.append(line); added.push(line); }
   }
   cutChars(root, cuts, added);
   return root.innerHTML;

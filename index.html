@@ -9,7 +9,7 @@
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 <title>말따라 프롬프터</title>
 </head>
 <body>
@@ -21,6 +21,11 @@
       <button id="newBtn" class="primary">+ 새 원고</button>
       <button id="importBtn">불러오기</button>
       <input id="importFile" type="file" accept=".txt,.json,text/plain,application/json" hidden>
+    </div>
+    <div id="listTools">
+      <input id="listFind" type="search" placeholder="이름·폴더·태그 찾기" aria-label="원고 찾기">
+      <select id="listSort" aria-label="정렬"><option value="manual">직접 정한 순서</option><option value="recent">최근 수정순</option><option value="name">이름순 (숫자·ABC·가나다)</option></select>
+      <select id="listView" aria-label="폴더·태그로 보기"></select>
     </div>
     <ul id="list"></ul>
     <div class="col">
@@ -160,6 +165,24 @@
   </section>
 </dialog>
 
+<div id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo">되돌리기</button></div>
+
+<dialog id="menuDlg">
+  <div class="col">
+    <h3 id="menuTitle"></h3>
+    <div class="row"><input id="menuName" class="grow" aria-label="새 이름" maxlength="80"><button id="menuRename" class="primary">이름 바꾸기</button></div>
+    <button id="menuPin">📌 상단에 고정</button>
+    <div class="row"><input id="menuFolder" class="grow" list="folderNames" placeholder="폴더 이름 (비우면 폴더에서 뺌)" aria-label="폴더" maxlength="40"><datalist id="folderNames"></datalist><button id="menuFolderSet">폴더 지정</button></div>
+    <div class="row"><input id="menuTags" class="grow" placeholder="태그 (띄어쓰기나 쉼표로 구분)" aria-label="태그" maxlength="120"><button id="menuTagsSet">태그 저장</button></div>
+    <button id="menuDup">복제</button>
+    <button id="menuTxt">말하는 글 TXT로 저장</button>
+    <div class="row"><button id="menuUp" class="grow">▲ 위로</button><button id="menuDown" class="grow">▼ 아래로</button></div>
+    <button id="menuDel" class="danger">삭제</button>
+    <p id="menuStatus" role="status" class="dim"></p>
+    <button data-close>닫기</button>
+  </div>
+</dialog>
+
 <dialog id="adlibDlg" class="wide">
   <div class="row ahead"><h2>촬영 후 애드립 확인</h2><span class="grow"></span><button id="adClose">닫기</button></div>
   <p id="adInfo" class="dim"></p>
@@ -286,6 +309,6 @@
   addEventListener("unhandledrejection", (e) => show(e.reason?.message || e.reason));
 })();
 </script>
-<script type="module" src="js/main.js?v=11"></script>
+<script type="module" src="js/main.js?v=12"></script>
 </body>
 </html>

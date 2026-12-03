@@ -1,13 +1,13 @@
 // 원고 목록과 편집 화면
-import * as db from './db.js?v=11';
-import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=11';
-import { countChars, formatTime, similarity } from './core.js?v=11';
-import { settings, saveSettings } from './settings.js?v=11';
-import { openPrompter, getTake, pausePrompter, closePrompter } from './prompter.js?v=11';
-import { initRetone } from './retone.js?v=11';
-import { initAdlib } from './adlibui.js?v=11';
-import { createRecognizer, voiceSupported, voiceLog } from './voice.js?v=11';
-import { initAssistant } from './assistant.js?v=11';
+import * as db from './db.js?v=12';
+import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=12';
+import { countChars, formatTime, similarity } from './core.js?v=12';
+import { settings, saveSettings } from './settings.js?v=12';
+import { openPrompter, getTake, pausePrompter, closePrompter } from './prompter.js?v=12';
+import { initRetone } from './retone.js?v=12';
+import { initAdlib } from './adlibui.js?v=12';
+import { createRecognizer, voiceSupported, voiceLog } from './voice.js?v=12';
+import { initAssistant } from './assistant.js?v=12';
 
 const $ = (id) => document.getElementById(id);
 const editor = $('editor');
@@ -45,21 +45,341 @@ async function save() {
   renderList();
 }
 
-function renderList() {
-  scripts.sort((a, b) => b.updated - a.updated);
-  $('list').replaceChildren(...scripts.map((s) => {
-    const li = document.createElement('li');
-    const b = document.createElement('button');
-    b.className = s === current ? 'on' : '';
-    b.append(s.title);
-    const small = document.createElement('small');
-    small.textContent = new Date(s.updated).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' });
-    b.append(small);
-    b.onclick = () => select(s);
-    li.append(b);
-    return li;
-  }));
+// ── 목록: 고정 · 정렬 · 폴더 · 태그 · 검색 ──
+const pref = (k, d) => { try { return localStorage.getItem(`maltara-${k}`) ?? d; } catch { return d; } };
+const setPref = (k, v) => { try { localStorage.setItem(`maltara-${k}`, v); } catch { /* 이번만 적용 */ } };
+let listSort = pref('sort', 'manual');
+let listView = pref('view', '');
+let listQuery = '';
+let collapsed = new Set();
+try { collapsed = new Set(JSON.parse(pref('collapsed', '[]'))); } catch { /* 모두 펼침 */ }
+
+const cmpText = (a, b) => a.localeCompare(b, 'ko', { numeric: true, sensitivity: 'base' }); // 숫자 → 영문 → 한글, 숫자는 크기순
+const byOrder = (a, b) => a.order - b.order;
+const SORTERS = { manual: byOrder, recent: (a, b) => b.updated - a.updated, name: (a, b) => cmpText(a.title, b.title) };
+const tagsOf = (s) => s.tags || [];
+const folderNames = () => [...new Set(scripts.map((s) => s.folder).filter(Boolean))].sort(cmpText);
+const tagNames = () => [...new Set(scripts.flatMap(tagsOf))].sort(cmpText);
+const rank = (s) => (s.pinned ? 0 : 1);
+const sortScripts = () => scripts.sort((a, b) => rank(a) - rank(b) || byOrder(a, b));
+const topOrder = () => Math.min(0, ...scripts.map((s) => s.order)) - 1;
+function ensureOrder() { // 순서가 없던 옛 원고는 최근에 고친 것부터
+  if (scripts.every((s) => Number.isFinite(s.order))) return;
+  [...scripts].sort((a, b) => b.updated - a.updated).forEach((s, i) => { s.order = i; });
 }
+async function applyOrder(list) {
+  scripts = list;
+  for (const [i, s] of list.entries()) {
+    if (s.order === i) continue;
+    s.order = i;
+    await db.put('scripts', s).catch(() => {});
+  }
+  renderList();
+}
+
+// 끌어서 순서를 바꾸거나(직접 순서일 때), 폴더·고정 묶음 제목 위에 놓아 옮긴다
+function startDrag(e, li) {
+  e.preventDefault();
+  const ul = $('list');
+  try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* 없어도 문서 전체에서 따라간다 */ }
+  li.classList.add('drag');
+  let target = null, y = e.clientY;
+  const clearDrop = () => ul.querySelectorAll('.fh.drop').forEach((x) => x.classList.remove('drop'));
+  const scroller = setInterval(() => { // 목록 가장자리로 가져가면 저절로 넘어간다
+    const r = ul.getBoundingClientRect();
+    if (y < r.top + 36) ul.scrollTop -= 10; else if (y > r.bottom - 36) ul.scrollTop += 10;
+  }, 16);
+  const move = (ev) => {
+    y = ev.clientY;
+    const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('#list li');
+    clearDrop();
+    target = null;
+    if (!over || over === li) return;
+    if (over.classList.contains('fh')) { over.classList.add('drop'); target = over.dataset.key; return; }
+    if (listSort !== 'manual' || !over.dataset.id) return;
+    const r = over.getBoundingClientRect();
+    if (ev.clientY < r.top + r.height / 2) ul.insertBefore(li, over); else over.after(li);
+  };
+  const end = async () => {
+    clearInterval(scroller);
+    for (const [name, fn] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]]) document.removeEventListener(name, fn);
+    li.classList.remove('drag');
+    clearDrop();
+    const byId = new Map(scripts.map((x) => [x.id, x]));
+    const mine = byId.get(li.dataset.id);
+    if (target && mine) { // 묶음 제목에 놓음: 그 폴더로 (고정 묶음이면 고정)
+      if (target === 'pin') mine.pinned = true;
+      else { mine.pinned = false; mine.folder = target.startsWith('f:') ? target.slice(2) : undefined; }
+      await db.put('scripts', mine).catch(() => {});
+      renderList();
+      return;
+    }
+    if (listSort !== 'manual') { renderList(); return; }
+    const ids = [...ul.children].filter((x) => x.dataset.id).map((x) => x.dataset.id);
+    // 보이는 원고들이 차지하던 자리에 새 순서로 다시 넣는다 (보이지 않는 원고는 그대로)
+    const shownIds = new Set(ids);
+    let k = 0;
+    await applyOrder([...scripts].sort(byOrder).map((x) => (shownIds.has(x.id) ? byId.get(ids[k++]) : x)));
+  };
+  for (const [name, fn] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]]) document.addEventListener(name, fn);
+}
+
+function renderViewOptions() {
+  const options = [new Option('모든 원고', '')];
+  for (const f of folderNames()) options.push(new Option(`📁 ${f}`, `f:${f}`));
+  if (scripts.some((s) => !s.folder) && folderNames().length) options.push(new Option('📁 폴더 없음', 'n:'));
+  for (const t of tagNames()) options.push(new Option(`# ${t}`, `t:${t}`));
+  if (!options.some((o) => o.value === listView)) listView = '';
+  $('listView').replaceChildren(...options);
+  $('listView').value = listView;
+}
+
+const inView = (s) => {
+  if (listView.startsWith('f:') && s.folder !== listView.slice(2)) return false;
+  if (listView === 'n:' && s.folder) return false;
+  if (listView.startsWith('t:') && !tagsOf(s).includes(listView.slice(2))) return false;
+  const q = listQuery.trim().toLowerCase();
+  return !q || `${s.title} ${s.folder || ''} ${tagsOf(s).join(' ')}`.toLowerCase().includes(q);
+};
+
+// 왼쪽으로 밀면 삭제 버튼이 나타난다 (손가락·펜만. 누를 때까지 지워지지 않는다)
+let swiped = null; // 지금 열려 있는 줄
+const SWIPE = 84;
+function closeSwipe() { if (swiped) { swiped.style.transform = ''; swiped = null; } }
+document.addEventListener('pointerdown', (e) => { if (swiped && !swiped.parentElement.contains(e.target)) closeSwipe(); });
+function enableSwipe(rw) {
+  let x0 = 0, y0 = 0, base = 0, moving = false, moved = false;
+  rw.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' || e.target.closest('.grip')) return;
+    x0 = e.clientX; y0 = e.clientY; moving = false; moved = false;
+    base = swiped === rw ? -SWIPE : 0;
+  });
+  rw.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse' || !(e.buttons || e.pressure)) return;
+    const dx = e.clientX - x0, dy = e.clientY - y0;
+    if (!moving && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      moving = true;
+      if (swiped && swiped !== rw) closeSwipe();
+      rw.style.transition = 'none';
+    }
+    if (!moving) return;
+    moved = true;
+    rw.style.transform = `translateX(${Math.max(-SWIPE - 24, Math.min(0, base + dx))}px)`;
+  });
+  const up = (e) => {
+    if (!moving) return;
+    moving = false;
+    rw.style.transition = '';
+    const open = Number.parseFloat(rw.style.transform.replace(/[^-\d.]/g, '')) < -SWIPE / 2;
+    rw.style.transform = open ? `translateX(-${SWIPE}px)` : '';
+    swiped = open ? rw : (swiped === rw ? null : swiped);
+  };
+  rw.addEventListener('pointerup', up);
+  rw.addEventListener('pointercancel', up);
+  // 밀고 난 뒤 손을 뗄 때 생기는 눌림은 무시한다
+  rw.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+}
+
+function listItem(s) {
+  const li = document.createElement('li');
+  li.dataset.id = s.id;
+  if (s.pinned) li.classList.add('pin');
+  const rw = document.createElement('div');
+  rw.className = 'rw';
+  const grip = Object.assign(document.createElement('button'), { className: 'grip', textContent: '☰', title: '끌어서 순서·폴더 바꾸기' });
+  grip.setAttribute('aria-label', '끌어서 순서·폴더 바꾸기');
+  grip.onpointerdown = (e) => startDrag(e, li);
+  const b = document.createElement('button');
+  b.className = `t${s === current ? ' on' : ''}`;
+  const name = document.createElement('span');
+  name.className = 'nm';
+  name.textContent = (s.pinned ? '📌 ' : '') + s.title;
+  const small = document.createElement('small');
+  small.textContent = new Date(s.updated).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' });
+  b.append(name, small);
+  if (tagsOf(s).length) {
+    const tg = document.createElement('small');
+    tg.className = 'tg';
+    tg.textContent = tagsOf(s).map((t) => `#${t}`).join(' ');
+    b.append(tg);
+  }
+  b.onclick = () => select(s);
+  const more = Object.assign(document.createElement('button'), { className: 'more', textContent: '⋯', title: '메뉴' });
+  more.setAttribute('aria-label', `${s.title} 메뉴`);
+  more.onclick = () => openMenu(s);
+  li.oncontextmenu = (e) => { e.preventDefault(); openMenu(s); };
+  rw.append(grip, b, more);
+  const del = Object.assign(document.createElement('button'), { className: 'swdel', textContent: '삭제' });
+  del.setAttribute('aria-label', `${s.title} 삭제`);
+  del.onclick = () => { swiped = null; removeScript(s); };
+  li.append(del, rw);
+  enableSwipe(rw);
+  return li;
+}
+
+function listHead(label, key, n) {
+  const li = document.createElement('li');
+  li.className = 'fh';
+  li.dataset.key = key;
+  const b = document.createElement('button');
+  b.textContent = `${collapsed.has(key) ? '▸' : '▾'} ${label} (${n})`;
+  b.onclick = () => {
+    if (!collapsed.delete(key)) collapsed.add(key);
+    setPref('collapsed', JSON.stringify([...collapsed]));
+    renderList();
+  };
+  li.append(b);
+  return li;
+}
+
+function renderList() {
+  renderViewOptions();
+  $('list').dataset.sort = listSort;
+  const shown = scripts.filter(inView).sort(SORTERS[listSort] || byOrder);
+  const nodes = [];
+  if (listView || listQuery.trim()) {
+    nodes.push(...[...shown.filter((s) => s.pinned), ...shown.filter((s) => !s.pinned)].map(listItem));
+  } else {
+    const pinned = shown.filter((s) => s.pinned);
+    const rest = shown.filter((s) => !s.pinned);
+    const loose = rest.filter((s) => !s.folder);
+    const heads = pinned.length || folderNames().length;
+    const put = (label, key, items) => {
+      if (!items.length) return;
+      if (heads) nodes.push(listHead(label, key, items.length));
+      if (!heads || !collapsed.has(key)) nodes.push(...items.map(listItem));
+    };
+    put('📌 고정', 'pin', pinned);
+    put(folderNames().length ? '폴더 없음' : '그 밖의 원고', 'none', loose);
+    for (const f of folderNames()) put(`📁 ${f}`, `f:${f}`, rest.filter((s) => s.folder === f));
+  }
+  if (!nodes.length) {
+    const li = document.createElement('li');
+    li.className = 'dim';
+    li.textContent = scripts.length ? '조건에 맞는 원고가 없습니다.' : '';
+    nodes.push(li);
+  }
+  $('list').replaceChildren(...nodes);
+}
+
+$('listSort').onchange = (e) => { listSort = e.target.value; setPref('sort', listSort); renderList(); };
+$('listView').onchange = (e) => { listView = e.target.value; setPref('view', listView); renderList(); };
+$('listFind').oninput = (e) => { listQuery = e.target.value; renderList(); };
+$('listSort').value = listSort;
+
+// ── 원고 메뉴: 고정, 이름, 폴더, 태그, 복제, 순서, TXT 저장, 삭제 ──
+let menuFor = null;
+let delArmed = false;
+const menuClose = () => $('menuDlg').close();
+const parseTags = (v) => [...new Set(v.split(/[,\s]+/).map((t) => t.replace(/^#+/, '').trim()).filter(Boolean))];
+function openMenu(s) {
+  menuFor = s;
+  delArmed = false;
+  $('menuTitle').textContent = s.title;
+  $('menuName').value = s.title;
+  $('menuPin').textContent = s.pinned ? '📌 고정 해제' : '📌 상단에 고정';
+  $('menuFolder').value = s.folder || '';
+  $('folderNames').replaceChildren(...folderNames().map((f) => new Option(f)));
+  $('menuTags').value = tagsOf(s).join(' ');
+  $('menuDel').textContent = '삭제';
+  $('menuStatus').textContent = '';
+  $('menuDlg').showModal();
+}
+let toastTimer = null;
+let undoItem = null;
+function showUndo(snap) {
+  undoItem = snap;
+  $('toastMsg').textContent = `'${snap.title}' 원고를 삭제했습니다`;
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $('toast').hidden = true; undoItem = null; }, 10000);
+}
+$('toastUndo').onclick = async () => {
+  const s = undoItem;
+  if (!s) return;
+  undoItem = null;
+  $('toast').hidden = true;
+  await db.put('scripts', s);
+  scripts.push(s);
+  renderList();
+};
+async function removeScript(s) {
+  const snap = { ...s }; // 바로 되돌릴 수 있게 지우기 전 모습을 둔다 (고치던 내용 포함)
+  if (s === current) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    snap.html = sanitize(editor.innerHTML);
+    snap.title = $('title').value.trim() || s.title;
+  }
+  await db.remove('scripts', s.id);
+  scripts = scripts.filter((x) => x !== s);
+  showUndo(snap);
+  if (s !== current) { renderList(); return; }
+  current = null;
+  if (scripts.length) { sortScripts(); await select(scripts[0]); } else await create();
+}
+const update = async (fields) => { // 메뉴에서 바꾼 값을 저장하고 목록을 다시 그린다
+  Object.assign(menuFor, fields);
+  await db.put('scripts', menuFor).catch(() => {});
+  renderList();
+};
+$('menuRename').onclick = async () => {
+  const name = $('menuName').value.trim();
+  if (!menuFor || !name) { $('menuStatus').textContent = '이름을 입력해 주세요.'; return; }
+  if (menuFor === current) $('title').value = name;
+  await update({ title: name });
+  menuClose();
+};
+$('menuName').onkeydown = (e) => { if (e.key === 'Enter') $('menuRename').click(); };
+$('menuPin').onclick = async () => { await update({ pinned: !menuFor.pinned }); menuClose(); };
+$('menuFolderSet').onclick = async () => {
+  const f = $('menuFolder').value.trim();
+  await update({ folder: f || undefined });
+  menuClose();
+};
+$('menuFolder').onkeydown = (e) => { if (e.key === 'Enter') $('menuFolderSet').click(); };
+$('menuTagsSet').onclick = async () => { await update({ tags: parseTags($('menuTags').value) }); menuClose(); };
+$('menuTags').onkeydown = (e) => { if (e.key === 'Enter') $('menuTagsSet').click(); };
+$('menuDup').onclick = async () => {
+  const from = menuFor;
+  const copy = { id: newId(), title: `${from.title} (복사)`, html: sanitize(from === current ? editor.innerHTML : from.html), updated: Date.now(), order: from.order + 0.5, pinned: from.pinned, folder: from.folder, tags: [...tagsOf(from)] };
+  await db.put('scripts', copy);
+  scripts.push(copy);
+  await applyOrder([...scripts].sort(byOrder));
+  menuClose();
+  await select(copy);
+};
+$('menuTxt').onclick = () => {
+  const s = menuFor;
+  saveFile(`${s.title}.txt`, spokenText(s === current ? editor : toElement(s.html)), 'text/plain');
+  menuClose();
+};
+const move = (d) => async () => {
+  const full = [...scripts].sort(byOrder);
+  const same = full.filter((x) => !!x.pinned === !!menuFor.pinned && (x.folder || '') === (menuFor.folder || ''));
+  const other = same[same.indexOf(menuFor) + d];
+  if (!other) { $('menuStatus').textContent = d < 0 ? '이미 맨 위입니다.' : '이미 맨 아래입니다.'; return; }
+  const a = full.indexOf(menuFor), b = full.indexOf(other);
+  [full[a], full[b]] = [full[b], full[a]];
+  listSort = 'manual'; // 직접 순서에서만 보인다
+  $('listSort').value = 'manual';
+  setPref('sort', 'manual');
+  await applyOrder(full);
+  $('menuStatus').textContent = '옮겼습니다.';
+};
+$('menuUp').onclick = move(-1);
+$('menuDown').onclick = move(1);
+$('menuDel').onclick = async () => {
+  if (!delArmed) {
+    delArmed = true;
+    $('menuDel').textContent = '한 번 더 누르면 삭제합니다';
+    $('menuStatus').textContent = '삭제하면 되돌릴 수 없습니다. 필요하면 먼저 TXT나 백업으로 저장해 두세요.';
+    return;
+  }
+  const s = menuFor;
+  menuClose();
+  await removeScript(s);
+};
 
 async function select(s) {
   await save();
@@ -72,7 +392,10 @@ async function select(s) {
 }
 
 async function create(title = '새 원고', html = '<div><br></div>') {
-  const s = { id: newId(), title, html: sanitize(html), updated: Date.now() };
+  const s = { id: newId(), title, html: sanitize(html), updated: Date.now(), order: topOrder() };
+  // 폴더나 태그로 보고 있으면 새 원고도 거기에 넣는다 (그래야 만든 원고가 목록에서 사라지지 않는다)
+  if (listView.startsWith('f:')) s.folder = listView.slice(2);
+  if (listView.startsWith('t:')) s.tags = [listView.slice(2)];
   await db.put('scripts', s);
   scripts.push(s);
   await select(s);
@@ -321,15 +644,7 @@ initAssistant({
     }
   },
 });
-$('delBtn').onclick = async () => {
-  if (!current || !confirm(`'${current.title}' 원고를 삭제할까요? 되돌릴 수 없습니다.`)) return;
-  clearTimeout(saveTimer);
-  saveTimer = null;
-  await db.remove('scripts', current.id);
-  scripts = scripts.filter((s) => s !== current);
-  current = null;
-  if (scripts.length) await select(scripts[0]); else await create();
-};
+$('delBtn').onclick = () => { if (current) openMenu(current); };
 
 // ── 촬영 ──
 function caretChars() {
@@ -415,7 +730,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) save(
     for (const f of await db.all('fonts')) await loadFont(f.name, f.data).catch(() => {});
     renderFonts();
     scripts = await db.all('scripts');
-    if (scripts.length) { scripts.sort((a, b) => b.updated - a.updated); await select(scripts[0]); }
+    if (scripts.length) { ensureOrder(); sortScripts(); await select(scripts[0]); }
     else await create('연습 원고', SAMPLE);
   } catch (e) {
     $('saved').textContent = `저장소를 열 수 없습니다: ${e?.message || e}. 개인정보 보호 모드를 끄고 다시 여세요.`;
