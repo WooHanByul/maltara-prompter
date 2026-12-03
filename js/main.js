@@ -1,13 +1,13 @@
 // 원고 목록과 편집 화면
-import * as db from './db.js?v=12';
-import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=12';
-import { countChars, formatTime, similarity } from './core.js?v=12';
-import { settings, saveSettings } from './settings.js?v=12';
-import { openPrompter, getTake, pausePrompter, closePrompter } from './prompter.js?v=12';
-import { initRetone } from './retone.js?v=12';
-import { initAdlib } from './adlibui.js?v=12';
-import { createRecognizer, voiceSupported, voiceLog } from './voice.js?v=12';
-import { initAssistant } from './assistant.js?v=12';
+import * as db from './db.js?v=13';
+import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=13';
+import { countChars, formatTime, similarity } from './core.js?v=13';
+import { settings, saveSettings } from './settings.js?v=13';
+import { openPrompter, getTake, pausePrompter, closePrompter } from './prompter.js?v=13';
+import { initRetone } from './retone.js?v=13';
+import { initAdlib } from './adlibui.js?v=13';
+import { createRecognizer, voiceSupported, voiceLog } from './voice.js?v=13';
+import { initAssistant } from './assistant.js?v=13';
 
 const $ = (id) => document.getElementById(id);
 const editor = $('editor');
@@ -287,18 +287,22 @@ function openMenu(s) {
 }
 let toastTimer = null;
 let undoItem = null;
-function showUndo(snap) {
+const UNDO_SECONDS = 20;
+function hideUndo() { clearInterval(toastTimer); $('toast').hidden = true; undoItem = null; }
+function showUndo(snap) { // 남은 시간을 단추에 세어 보여 준다
   undoItem = snap;
   $('toastMsg').textContent = `'${snap.title}' 원고를 삭제했습니다`;
+  let left = UNDO_SECONDS;
+  const draw = () => { $('toastUndo').textContent = `되돌리기 (${left}초)`; };
+  draw();
   $('toast').hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { $('toast').hidden = true; undoItem = null; }, 10000);
+  clearInterval(toastTimer);
+  toastTimer = setInterval(() => { if (--left <= 0) hideUndo(); else draw(); }, 1000);
 }
 $('toastUndo').onclick = async () => {
   const s = undoItem;
   if (!s) return;
-  undoItem = null;
-  $('toast').hidden = true;
+  hideUndo();
   await db.put('scripts', s);
   scripts.push(s);
   renderList();
