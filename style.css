@@ -24,7 +24,10 @@ aside h1 { font-size:19px; margin:0; }
 #list li.fh.drop button { outline:2px solid var(--accent); background:#2d3a55; }
 #toast { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:50; display:flex; flex-direction:column; align-items:center; gap:12px; text-align:center; font-size:18px; background:#1f2430; border:2px solid var(--accent); border-radius:14px; padding:20px 26px; box-shadow:0 0 0 100vmax rgba(0,0,0,.45), 0 10px 40px rgba(0,0,0,.6); max-width:90vw; }
 #toast button { min-height:50px; min-width:200px; font-size:19px; font-weight:700; background:var(--accent); border-color:var(--accent); }
+#toast #toastNow { min-height:40px; font-size:15px; font-weight:400; background:transparent; border-color:var(--line); color:var(--dim); }
 #toast[hidden] { display:none; }
+.heardbox { margin:8px 0; }
+.heardbox pre { white-space:pre-wrap; word-break:keep-all; max-height:30dvh; overflow:auto; background:#000; border:1px solid var(--line); border-radius:8px; padding:10px; font:inherit; font-size:14px; color:#ffd84d; }
 #list li.drag { opacity:.55; }
 #list button { background:transparent; margin:0; }
 #list .t { flex:1; min-width:0; text-align:left; }
@@ -120,3 +123,9 @@ a.btn { display:inline-flex; align-items:center; font-size:15px; color:var(--tex
 #timecode small { font-size:.8em; font-weight:700; color:#fff; }
 #timecode b { font-size:1em; font-weight:700; letter-spacing:.02em; }
 #timecode div:last-child b { color:#ffd84d; }
+
+.dictform { display:flex; flex-direction:column; gap:6px; margin-top:6px; padding:10px; background:#1d2433; border-radius:8px; }
+.dictform input { width:100%; }
+.dictform[hidden] { display:none; }
+button.small { min-height:32px; font-size:14px; padding:4px 10px; }
+#dictList li { display:flex; gap:10px; align-items:center; justify-content:space-between; }

@@ -9,7 +9,7 @@
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 <title>말따라 프롬프터</title>
 </head>
 <body>
@@ -30,6 +30,7 @@
     <ul id="list"></ul>
     <div class="col">
       <button id="assistBtn" class="primary">✍️ 원고 도우미</button>
+      <button id="dictBtn">📖 내 단어 사전</button>
       <button id="testBtn">🎙 음성 인식 시험</button>
       <button id="speedBtn">⏱ 내 말하기 속도 측정</button>
     </div>
@@ -165,7 +166,19 @@
   </section>
 </dialog>
 
-<div id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo">되돌리기</button></div>
+<div id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo">되돌리기</button><button id="toastNow">바로 삭제 확정</button></div>
+
+<dialog id="dictDlg">
+  <div class="row ahead"><h2>내 단어 사전</h2><span class="grow"></span><button data-close>닫기</button></div>
+  <p class="dim">음성 인식이 자꾸 틀리게 듣는 말을 등록해 두면, 촬영 후 애드립 확인 창에서 바른 말로 바꿔 보여 줍니다. 띄어쓰기는 달라도 같은 말로 봅니다. 이름이나 교회·음향 용어에 쓰기 좋습니다.</p>
+  <div class="col">
+    <input id="dictFrom" placeholder="틀리게 들리는 말 (예: 예배 신앙 연구소)" aria-label="틀리게 들리는 말">
+    <input id="dictTo" placeholder="바른 말 (예: 하이테크 예배신학 연구소)" aria-label="바른 말">
+    <button id="dictAdd" class="primary">사전에 추가</button>
+  </div>
+  <p id="dictStatus" role="status" class="warn"></p>
+  <ul id="dictList" class="adlibs"></ul>
+</dialog>
 
 <dialog id="menuDlg">
   <div class="col">
@@ -188,11 +201,13 @@
   <p id="adInfo" class="dim"></p>
   <ul id="adList" class="adlibs"></ul>
   <div id="adSkipBox" hidden><h3></h3><p class="dim">체크한 부분은 원고에서 뺍니다. 다시 읽을 부분이면 체크를 풀어 두세요.</p><ul id="adSkip" class="adlibs"></ul></div>
+  <details class="heardbox"><summary>들은 말 보기 (인식된 그대로)</summary><pre id="adHeard"></pre></details>
   <p id="adStatus" role="status" class="warn"></p>
   <div class="row">
     <button id="adNew" class="primary">선택한 애드립을 넣어 새 원고로 저장</button>
     <button id="adHere">지금 원고에 바로 넣기</button>
     <button id="adCopy">들은 말 복사</button>
+    <button id="adDict">내 단어 사전 보기</button>
   </div>
   <p class="dim">새 원고로 저장하면 원본은 그대로 남습니다. 끼운 말은 글자색은 그대로 두고 글자 뒤만 어두운 파란색으로 표시하며, 새 줄로 들어갑니다.</p>
 </dialog>
@@ -309,6 +324,6 @@
   addEventListener("unhandledrejection", (e) => show(e.reason?.message || e.reason));
 })();
 </script>
-<script type="module" src="js/main.js?v=14"></script>
+<script type="module" src="js/main.js?v=15"></script>
 </body>
 </html>

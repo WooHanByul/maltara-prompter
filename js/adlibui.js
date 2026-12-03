@@ -1,6 +1,7 @@
 // 촬영이 끝난 뒤 애드립을 확인하고 원고에 넣는 화면
-import { analyze } from './adlib.js?v=14';
-import { toElement, spokenText, insertAfterChars } from './doc.js?v=14';
+import { analyze } from './adlib.js?v=15';
+import { toElement, spokenText, insertAfterChars } from './doc.js?v=15';
+import { applyDict, addEntry } from './dict.js?v=15';
 
 const $ = (id) => document.getElementById(id);
 const keyOf = (id) => `maltara-take-${id}`;
@@ -8,6 +9,39 @@ const read = (id) => { try { return JSON.parse(localStorage.getItem(keyOf(id)));
 const write = (id, take) => { try { localStorage.setItem(keyOf(id), JSON.stringify(take)); } catch { /* 저장 공간 부족: 이번 확인에만 쓴다 */ } };
 const forget = (id) => { try { localStorage.removeItem(keyOf(id)); } catch { /* 무시 */ } };
 const shorten = (s, n) => (s.length > n ? `${s.slice(0, n)}…` : s);
+
+// 이 칸의 틀린 인식을 내 단어 사전에 바로 올리는 작은 양식
+function dictForm(item, box) {
+  const wrap = document.createElement('div');
+  const open = Object.assign(document.createElement('button'), { textContent: '📖 사전에 추가', className: 'small' });
+  const form = document.createElement('div');
+  form.className = 'dictform';
+  form.hidden = true;
+  const from = Object.assign(document.createElement('input'), { placeholder: '틀리게 들은 말', ariaLabel: '틀리게 들은 말' });
+  const to = Object.assign(document.createElement('input'), { placeholder: '바른 말', ariaLabel: '바른 말' });
+  const hint = Object.assign(document.createElement('p'), { className: 'dim', textContent: '바뀐 부분만 남기고 줄일수록 다른 곳에서도 고쳐 줍니다. 예: "예배 신앙 연구소" → "하이테크 예배신학 연구소"' });
+  const row = document.createElement('div');
+  row.className = 'row';
+  const ok = Object.assign(document.createElement('button'), { textContent: '사전에 추가', className: 'primary' });
+  const cancel = Object.assign(document.createElement('button'), { textContent: '닫기' });
+  const msg = Object.assign(document.createElement('p'), { className: 'warn', role: 'status' });
+  row.append(ok, cancel);
+  form.append(from, to, hint, row, msg);
+  open.onclick = () => {
+    from.value = item.raw; // 인식된 그대로 (사전은 이 모양을 찾아 바꾼다)
+    to.value = box.value; // 지금 고친 글
+    msg.textContent = '';
+    form.hidden = !form.hidden;
+  };
+  cancel.onclick = () => { form.hidden = true; };
+  ok.onclick = () => {
+    const r = addEntry(from.value, to.value);
+    msg.textContent = r.message;
+    if (r.ok) setTimeout(() => { form.hidden = true; }, 1200);
+  };
+  wrap.append(open, form);
+  return wrap;
+}
 
 // api: { script(), html(), create(title, html), replace(html), shot() }
 export function initAdlib(api) {
@@ -25,10 +59,15 @@ export function initAdlib(api) {
   function render(take) {
     found = analyze(spokenText(toElement(api.html())), take.segments);
     const { inserts, skipped } = found;
+    for (const item of inserts) { item.raw = item.text; item.text = applyDict(item.text); } // 내 단어 사전은 찾은 뒤에 바꿔 보여 준다(원래 들은 말은 raw)
     const when = new Date(take.at).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' });
-    $('adInfo').textContent = inserts.length
-      ? `${when} 촬영에서 원고에 없는 말 ${inserts.length}곳을 찾았습니다. 넣을 것만 남기고, 글은 고쳐도 됩니다. 인식이 틀린 글자가 섞여 있을 수 있습니다.`
-      : `${when} 촬영에서 원고에 없는 말을 찾지 못했습니다.`;
+    const parts = [];
+    if (inserts.length) parts.push(`원고에 없는 말 ${inserts.length}곳`);
+    if (skipped.length) parts.push(`읽지 않고 넘어간 부분 ${skipped.length}곳`);
+    $('adInfo').textContent = parts.length
+      ? `${when} 촬영에서 ${parts.join('과 ')}을 찾았습니다. 넣거나 뺄 것만 남기고, 글은 고쳐도 됩니다. 인식이 틀린 글자가 섞여 있을 수 있습니다.`
+      : `${when} 촬영에서 원고에 없는 말도, 읽지 않은 부분도 찾지 못했습니다. 아래 "들은 말"에서 인식된 내용을 볼 수 있습니다.`;
+    $('adHeard').textContent = take.segments.map((x, i) => `${i + 1}) ${x.text}`).join('\n\n');
     $('adList').replaceChildren(...inserts.map((item) => {
       const check = Object.assign(document.createElement('input'), { type: 'checkbox', checked: !item.retake });
       const box = Object.assign(document.createElement('textarea'), { value: item.text, rows: 2 });
@@ -39,7 +78,7 @@ export function initAdlib(api) {
       label.className = 'chk';
       label.append(check, item.retake ? '넣기 (원고를 다시 읽은 것으로 보여 기본은 안 넣음)' : item.short ? '넣기 (한 단어라 인식 오류일 수 있음)' : '넣기');
       const li = document.createElement('li');
-      li.append(where, box, label);
+      li.append(where, box, label, dictForm(item, box));
       li.get = () => (check.checked && box.value.trim() ? { after: item.after, text: box.value.trim() } : null);
       return li;
     }));
@@ -73,6 +112,7 @@ export function initAdlib(api) {
     dialog.showModal();
   };
   $('adClose').onclick = () => dialog.close();
+  $('adDict').onclick = () => $('dictBtn').click();
   // 결과가 이상할 때 보내 주는 진단용: 들은 말과 구간 시작 위치, 찾은 결과
   $('adCopy').onclick = async () => {
     const s = api.script();
@@ -126,8 +166,8 @@ export function initAdlib(api) {
       write(s.id, take);
       refresh();
       render(take);
-      if (found.inserts.length) dialog.showModal();
-      else api.note('이번 촬영에서 원고에 없는 말은 찾지 못했습니다.');
+      if (found.inserts.length || found.skipped.length) dialog.showModal();
+      else api.note('이번 촬영에서 원고에 없는 말이나 읽지 않은 부분은 찾지 못했습니다. (애드립 확인 단추에서 들은 말을 볼 수 있습니다)');
     },
   };
 }

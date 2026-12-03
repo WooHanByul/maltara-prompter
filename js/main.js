@@ -1,13 +1,14 @@
 // 원고 목록과 편집 화면
-import * as db from './db.js?v=14';
-import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=14';
-import { countChars, formatTime, similarity } from './core.js?v=14';
-import { settings, saveSettings } from './settings.js?v=14';
-import { openPrompter, getTake, pausePrompter, closePrompter } from './prompter.js?v=14';
-import { initRetone } from './retone.js?v=14';
-import { initAdlib } from './adlibui.js?v=14';
-import { createRecognizer, voiceSupported, voiceLog } from './voice.js?v=14';
-import { initAssistant } from './assistant.js?v=14';
+import * as db from './db.js?v=15';
+import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=15';
+import { countChars, formatTime, similarity } from './core.js?v=15';
+import { settings, saveSettings } from './settings.js?v=15';
+import { openPrompter, getTake, pausePrompter, closePrompter } from './prompter.js?v=15';
+import { initRetone } from './retone.js?v=15';
+import { initAdlib } from './adlibui.js?v=15';
+import { initDict } from './dict.js?v=15';
+import { createRecognizer, voiceSupported, voiceLog } from './voice.js?v=15';
+import { initAssistant } from './assistant.js?v=15';
 
 const $ = (id) => document.getElementById(id);
 const editor = $('editor');
@@ -299,6 +300,7 @@ function showUndo(snap) { // 남은 시간을 단추에 세어 보여 준다
   clearInterval(toastTimer);
   toastTimer = setInterval(() => { if (--left <= 0) hideUndo(); else draw(); }, 1000);
 }
+$('toastNow').onclick = hideUndo; // 기다리지 않고 바로 확정
 $('toastUndo').onclick = async () => {
   const s = undoItem;
   if (!s) return;
@@ -726,6 +728,8 @@ document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => b.c
 
 addEventListener('pagehide', save);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+
+initDict();
 
 // ── 시작 ──
 (async () => {
