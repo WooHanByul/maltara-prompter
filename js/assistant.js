@@ -1,8 +1,8 @@
 // 원고 도우미 화면: 자료 → 설정 → 구성안 → 원고
-import * as P from './prompts.js?v=13';
-import { settings } from './settings.js?v=13';
-import { countChars, formatTime } from './core.js?v=13';
-import { toElement, spokenText } from './doc.js?v=13';
+import * as P from './prompts.js?v=14';
+import { settings } from './settings.js?v=14';
+import { countChars, formatTime } from './core.js?v=14';
+import { toElement, spokenText } from './doc.js?v=14';
 
 const $ = (id) => document.getElementById(id);
 const EMPTY = () => ({ sources: [], memo: '', links: '', outline: '', notes: '', result: '' });

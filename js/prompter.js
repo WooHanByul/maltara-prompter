@@ -1,9 +1,9 @@
 // 촬영 화면. 위치(pos)는 "읽은 글자 수"로 관리하므로 글자 크기를 바꿔도 유지된다.
-import { splitDirections, countChars, buildIndex, matchPosition, relockPosition, interpolate, smoothDamp, formatTime, parseTime, formatTimecode, paceFrom, projectTotal } from './core.js?v=13';
-import { settings, saveSettings } from './settings.js?v=13';
-import { analyze } from './adlib.js?v=13';
-import { spokenText } from './doc.js?v=13';
-import { createRecognizer } from './voice.js?v=13';
+import { splitDirections, countChars, buildIndex, matchPosition, relockPosition, interpolate, smoothDamp, formatTime, parseTime, formatTimecode, paceFrom, projectTotal } from './core.js?v=14';
+import { settings, saveSettings } from './settings.js?v=14';
+import { analyze } from './adlib.js?v=14';
+import { spokenText } from './doc.js?v=14';
+import { createRecognizer } from './voice.js?v=14';
 
 const $ = (id) => document.getElementById(id);
 const root = $('prompter'), stage = $('stage'), content = $('content');
