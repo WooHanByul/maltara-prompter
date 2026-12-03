@@ -1,13 +1,13 @@
 // 원고 목록과 편집 화면
-import * as db from './db.js?v=10';
-import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=10';
-import { countChars, formatTime, similarity } from './core.js?v=10';
-import { settings, saveSettings } from './settings.js?v=10';
-import { openPrompter, getTake, pausePrompter, closePrompter } from './prompter.js?v=10';
-import { initRetone } from './retone.js?v=10';
-import { initAdlib } from './adlibui.js?v=10';
-import { createRecognizer, voiceSupported, voiceLog } from './voice.js?v=10';
-import { initAssistant } from './assistant.js?v=10';
+import * as db from './db.js?v=11';
+import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=11';
+import { countChars, formatTime, similarity } from './core.js?v=11';
+import { settings, saveSettings } from './settings.js?v=11';
+import { openPrompter, getTake, pausePrompter, closePrompter } from './prompter.js?v=11';
+import { initRetone } from './retone.js?v=11';
+import { initAdlib } from './adlibui.js?v=11';
+import { createRecognizer, voiceSupported, voiceLog } from './voice.js?v=11';
+import { initAssistant } from './assistant.js?v=11';
 
 const $ = (id) => document.getElementById(id);
 const editor = $('editor');

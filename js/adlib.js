@@ -2,15 +2,18 @@
 // 화면과 무관한 계산이라 시험할 수 있다.
 // 띄어쓰기를 다르게 듣거나(딜레이스피커/딜레이 스피커) 소리가 비슷한 글자로 잘못 듣는 일이 잦아서
 // 단어가 아니라 글자(음절) 단위로 맞춘다.
-import { countChars } from './core.js?v=10';
+import { countChars } from './core.js?v=11';
 
 const INS = 1;          // 들은 글자가 원고에 없음
-const DEL = 0.7;        // 원고의 글자를 읽지 않고 건너뜀. INS 보다 싸야 건너뜀이 애드립으로 잘못 잡히지 않는다
+const OPEN = 4;         // 원고를 읽지 않고 건너뛰기 시작하는 비용(글자 4개를 제대로 읽어야 본전)
+const DEL = 0.12;       // 건너뛴 글자 하나마다 드는 비용. 한두 줄 통째로 건너뛰는 일이 흔해서 아주 싸다
 const SUB = 1.1;        // 전혀 다른 글자끼리 맞춤. 끼우고(1) 건너뛰는(0.7) 것보다 싸야 억지로 맞춰지지 않고, 단독으로는 INS 보다 비싸다
 const NEAR = 0.35;      // 소리가 비슷한 글자(자모 하나만 다름)
 const GOOD = 0.4;       // 이 이하면 제대로 읽은 글자로 본다
 const MIN_RUN = 6;      // 이만큼 이상 이어서 원고에 없으면 애드립 후보(두 단어 안팎)
 const LONG_RUN = 16;    // 이만큼 길면 건너뛴 글자와 겹쳐도 애드립으로 본다
+const MIN_WORD = 2;     // 한 단어짜리 애드립의 최소 글자 수(앞뒤를 원고대로 읽었고, 원고 글자와 맞춰지지 않은 말만)
+const MIN_STRETCH = 3;  // 이만큼 이어서 맞아야 읽은 글자로 본다
 const BRIDGE = 2;       // 애드립 사이에 우연히 맞은 글자가 이만큼 이하면 한 덩어리로 본다
 const MIN_SKIP = 14;    // 이만큼 이상 이어서 안 읽으면 읽지 않은 부분
 
@@ -49,23 +52,26 @@ export function scriptWords(spoken) {
 }
 
 // 들은 글자 전부를 원고 [lo, hi) 구간의 일부와 맞춘다. 원고의 앞뒤는 자유롭게 잘라 쓴다.
+// 원고를 통째로 건너뛰는 일이 흔해서 건너뜀은 시작에 비용(OPEN)을 크게, 이어지는 글자에는 작게(DEL) 매긴다.
 function align(H, S, lo, hi) {
   const m = H.length, n = hi - lo, w = n + 1;
   const tie = 0.01 / m; // 같은 값이면 끼운 말을 뒤쪽으로 보낸다(같은 말이 앞뒤에 있을 때 앞쪽 읽은 말을 원고에 맞춘다)
-  const pick = new Uint8Array((m + 1) * w); // 1 맞춤, 2 들은 글자만 있음, 3 원고만 있음
+  const pick = new Uint8Array((m + 1) * w); // 비트 0-1: 1 맞춤, 2 들은 말만 있음, 3 원고만 있음(건너뜀). 비트 2: 이 칸에서 끝나는 건너뜀이 앞 칸에서 이어짐
   let prev = new Float32Array(w); // 0행: 원고 앞부분은 거저
   let cur = new Float32Array(w);
   for (let i = 1; i <= m; i++) {
     cur[0] = prev[0] + INS + tie * (m - i);
     pick[i * w] = 2;
     const h = H[i - 1];
+    let e = Infinity; // 건너뜀이 이어지는 중일 때의 비용
     for (let j = 1; j <= n; j++) {
+      const c4 = e <= cur[j - 1] + OPEN ? 4 : 0; // 이 칸의 건너뜀이 앞 칸에서 이어지는가(어느 쪽을 골랐든 기록)
+      e = Math.min(e, cur[j - 1] + OPEN) + DEL;
       const diag = prev[j - 1] + cost(h, S[lo + j - 1]);
       const ins = prev[j] + INS + tie * (m - i);
-      const del = cur[j - 1] + DEL;
-      if (diag <= ins && diag <= del) { cur[j] = diag; pick[i * w + j] = 1; }
-      else if (ins <= del) { cur[j] = ins; pick[i * w + j] = 2; }
-      else { cur[j] = del; pick[i * w + j] = 3; }
+      if (diag <= ins && diag <= e) { cur[j] = diag; pick[i * w + j] = 1 | c4; }
+      else if (ins <= e) { cur[j] = ins; pick[i * w + j] = 2 | c4; }
+      else { cur[j] = e; pick[i * w + j] = 3 | c4; }
     }
     [prev, cur] = [cur, prev];
   }
@@ -73,13 +79,35 @@ function align(H, S, lo, hi) {
   for (let k = 1; k <= n; k++) if (prev[k] < prev[j]) j = k; // 마지막 행의 최소
   const ops = [];
   let i = m;
+  let inGap = false; // 건너뜀이 이어지는 중
   while (i > 0) {
     const p = pick[i * w + j];
-    if (p === 1) { ops.push({ type: 'm', h: i - 1, s: lo + j - 1, cost: cost(H[i - 1], S[lo + j - 1]) }); i--; j--; }
-    else if (p === 2) { ops.push({ type: 'i', h: i - 1 }); i--; }
-    else { ops.push({ type: 'd', s: lo + j - 1 }); j--; }
+    if (inGap || (p & 3) === 3) {
+      ops.push({ type: 'd', s: lo + j - 1 });
+      const cont = inGap ? pick[i * w + j] & 4 : p & 4;
+      inGap = !!cont;
+      j--;
+    } else if ((p & 3) === 1) { ops.push({ type: 'm', h: i - 1, s: lo + j - 1, cost: cost(H[i - 1], S[lo + j - 1]) }); i--; j--; }
+    else { ops.push({ type: 'i', h: i - 1 }); i--; }
   }
   return ops.reverse();
+}
+
+// 우연히 한두 글자만 맞은 곳은 읽은 것으로 치지 않는다 (건너뛴 부분이나 애드립 가장자리에 흩어진 우연한 일치)
+function settle(ops) {
+  const out = [];
+  const good = (op) => op.type === 'm' && op.cost <= GOOD;
+  for (let k = 0; k < ops.length;) {
+    if (!good(ops[k])) { out.push(ops[k++]); continue; }
+    let e = k;
+    while (e < ops.length && good(ops[e])) e++;
+    for (const op of ops.slice(k, e)) {
+      if (e - k >= MIN_STRETCH) out.push(op);
+      else out.push({ type: 'd', s: op.s }, { type: 'i', h: op.h });
+    }
+    k = e;
+  }
+  return out;
 }
 
 // segments: [{startPos, text}]  (startPos: 그 구간을 읽기 시작한 원고 위치, 읽는 글자 수)
@@ -106,17 +134,32 @@ export function analyze(spoken, segments) {
     let sw = words.findIndex((x) => x.c >= seg.startPos - 0.5);
     if (sw < 0) sw = words.length - 1;
     const start = firstSyl[sw];
-    const lo = Math.max(0, start - 60);
-    const hi = Math.min(S.length, start + Math.ceil(H.length * 1.8) + 200);
-    const ops = align(H, S, lo, hi);
+    // 위치를 잘못 따라간 곳이 있어도 찾도록 앞뒤를 넓게 본다 (계산량이 너무 크면 줄인다)
+    const reach = Math.max(120, Math.floor(30e6 / H.length / 2 - H.length));
+    const lo = Math.max(0, start - Math.min(500, reach));
+    const hi = Math.min(S.length, start + Math.ceil(H.length * 2) + Math.min(500, reach));
+    const ops = settle(align(H, S, lo, hi));
 
+    const bad = new Set();
     let lastS = -1, run = null, gap = null, delStreak = 0;
-    const closeRun = () => {
-      if (run && run.n >= MIN_RUN) {
+    // 한 단어 애드립: 앞뒤를 원고대로 읽었고, 그 단어의 글자가 전부 원고에 맞춰지지 않은 채 끼어든 경우만
+    // (원고 글자를 잘못 들은 것이나, 건너뛴 부분 옆에서 생긴 것은 제외)
+    const oneWord = (r, followed) => {
+      if (!followed || r.anchor < 0 || r.subs || r.dels || r.n < MIN_WORD) return false;
+      const wi = H[r.first].hw;
+      return H[r.last].hw === wi && H.filter((x) => x.hw === wi).length === r.n;
+    };
+    const closeRun = (followed = false) => {
+      if (run && (run.n >= MIN_RUN || oneWord(run, followed))) {
         // 소리를 잘못 들어 원고 글자가 건너뛰어진 것(바꿔 들음)이면 애드립이 아니다
         const replaced = run.n < LONG_RUN && run.delsMark >= run.n * 0.4;
-        const fromW = H[run.first].hw, toW = H[run.last].hw;
-        if (!replaced && toW > fromW) {
+        let fromW = H[run.first].hw, toW = H[run.last].hw;
+        // 가장자리 단어가 대부분 원고와 맞았으면(애드립 바로 앞뒤에 읽은 말) 애드립에서 뺀다
+        const mostlyBad = (wi) => { const hs = H.filter((x) => x.hw === wi); return hs.filter((x) => bad.has(x)).length * 2 >= hs.length; };
+        while (fromW < toW && !mostlyBad(fromW)) fromW++;
+        while (toW > fromW && !mostlyBad(toW)) toW--;
+        const short = run.n < MIN_RUN;
+        if (!replaced && (toW > fromW || short)) {
           const list = heardWords.slice(fromW, toW + 1);
           const aw = run.anchor < 0 ? -1 : S[run.anchor].w;
           const center = aw < 0 ? sw : aw;
@@ -128,6 +171,7 @@ export function analyze(spoken, segments) {
             after: a ? a.c + countChars(a.text) : 0,
             where: a ? lines[a.line] : '',
             retake: known / list.length >= 0.6, // 원고를 다시 읽은 것으로 보임
+            short, // 한 단어: 인식 오류일 수 있음
           });
         }
       }
@@ -136,7 +180,8 @@ export function analyze(spoken, segments) {
     const closeGap = () => {
       if (gap && gap.del >= MIN_SKIP && gap.ins <= gap.del / 3) {
         const fw = S[gap.first].w, tw = S[gap.last].w;
-        skipped.push({ text: words.slice(fw, tw + 1).map((x) => x.text).join(' '), after: words[fw].c, line: words[fw].line });
+        const text = words.slice(fw, tw + 1).map((x) => x.text).join(' ');
+        skipped.push({ text, after: words[fw].c, to: words[fw].c + countChars(text), line: words[fw].line });
       }
       gap = null;
     };
@@ -155,13 +200,15 @@ export function analyze(spoken, segments) {
       else if (gap && op.cost <= GOOD && ++gap.bridge <= BRIDGE) gap.ins += 0; // 우연히 맞은 글자 한두 개는 건너뜀을 끊지 않는다
       else closeGap();
       if (op.type === 'i' || op.cost > GOOD) {
+        bad.add(H[op.h]);
         // 바로 앞에서 글자가 건너뛰어졌어도 너무 길면(읽지 않고 넘어간 부분) 바꿔 들은 것으로 보지 않는다
-        run ??= { anchor: lastS, first: op.h, last: op.h, n: 0, dels: delStreak <= 24 ? delStreak : 0, bridge: 0 };
+        run ??= { anchor: lastS, first: op.h, last: op.h, n: 0, dels: delStreak <= 24 ? delStreak : 0, bridge: 0, subs: 0 };
+        if (op.type === 'm') run.subs++;
         run.last = op.h;
         run.delsMark = run.dels;
         run.n++;
         run.bridge = 0;
-      } else if (run && ++run.bridge > BRIDGE) closeRun();
+      } else if (run && ++run.bridge > BRIDGE) closeRun(true);
       if (op.type === 'm') lastS = op.s;
       delStreak = 0;
     }

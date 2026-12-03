@@ -1,5 +1,5 @@
 // 원고 HTML 다루기: 안전한 태그만 남기기, 말하는 글 추출
-import { splitDirections, countChars } from './core.js?v=10';
+import { splitDirections, countChars } from './core.js?v=11';
 
 const ALLOWED = new Set(['B', 'STRONG', 'I', 'EM', 'SPAN', 'FONT', 'DIV', 'P', 'BR', 'H2']);
 const BLOCK = new Set(['DIV', 'P', 'H2']);
@@ -69,8 +69,41 @@ export function textToHtml(text) {
   return el.innerHTML;
 }
 
-// 읽는 글자 위치(after) 뒤에 새 줄로 말을 끼운다. items: [{after, text}]
-export function insertAfterChars(html, items) {
+// 읽는 글자 위치 [from, to) 를 원고에서 뺀다 (공백·[지시]·마커 글자는 세지 않는다). skip 안의 글은 건드리지 않는다
+function cutChars(root, cuts, skip) {
+  if (!cuts.length) return;
+  const state = { inDir: false };
+  let c = 0;
+  const texts = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (n.parentElement?.closest('.mk') || [...skip].some((el) => el.contains(n))) continue;
+    texts.push(n);
+  }
+  const touched = new Set();
+  for (const node of texts) {
+    let out = '';
+    let changed = false;
+    for (const part of splitDirections(node.textContent, state)) {
+      if (part.dir) { out += part.text; continue; }
+      for (const ch of part.text) {
+        if (/\s/.test(ch)) { out += ch; continue; }
+        const gone = cuts.some((x) => c >= x.from && c < x.to);
+        c++;
+        if (gone) changed = true; else out += ch;
+      }
+    }
+    if (changed) { node.textContent = out.replace(/ {2,}/g, ' '); touched.add(node.parentElement); }
+  }
+  for (const el of touched) {
+    const block = el.closest('div, p');
+    if (block && block !== root && !block.textContent.trim() && !block.querySelector('br')) block.remove();
+    else if (el !== root && !el.textContent.trim() && el.tagName === 'SPAN') el.remove();
+  }
+}
+
+// 읽는 글자 위치(after) 뒤에 새 줄로 말을 끼우고, 읽지 않은 부분(cuts)을 뺀다. items: [{after, text}], cuts: [{from, to}]
+export function insertAfterChars(html, items, cuts = []) {
   const root = toElement(html);
   const kids = [...root.childNodes];
   const ends = [];
@@ -87,6 +120,7 @@ export function insertAfterChars(html, items) {
     return k < 0 ? kids.length - 1 : k;
   };
   const last = new Map();
+  const added = [];
   for (const item of [...items].sort((a, b) => a.after - b.after)) {
     const line = document.createElement('div');
     const mark = document.createElement('span');
@@ -100,7 +134,9 @@ export function insertAfterChars(html, items) {
     else if (k < 0) root.prepend(line);
     else kids[k].after(line);
     last.set(k, line);
+    added.push(line);
   }
+  cutChars(root, cuts, added);
   return root.innerHTML;
 }
 

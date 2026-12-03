@@ -1,6 +1,6 @@
 // 촬영이 끝난 뒤 애드립을 확인하고 원고에 넣는 화면
-import { analyze } from './adlib.js?v=10';
-import { toElement, spokenText, insertAfterChars } from './doc.js?v=10';
+import { analyze } from './adlib.js?v=11';
+import { toElement, spokenText, insertAfterChars } from './doc.js?v=11';
 
 const $ = (id) => document.getElementById(id);
 const keyOf = (id) => `maltara-take-${id}`;
@@ -37,7 +37,7 @@ export function initAdlib(api) {
       where.textContent = item.where ? `「${shorten(item.where, 40)}」 뒤에` : '원고 맨 앞에';
       const label = document.createElement('label');
       label.className = 'chk';
-      label.append(check, item.retake ? '넣기 (원고를 다시 읽은 것으로 보여 기본은 안 넣음)' : '넣기');
+      label.append(check, item.retake ? '넣기 (원고를 다시 읽은 것으로 보여 기본은 안 넣음)' : item.short ? '넣기 (한 단어라 인식 오류일 수 있음)' : '넣기');
       const li = document.createElement('li');
       li.append(where, box, label);
       li.get = () => (check.checked && box.value.trim() ? { after: item.after, text: box.value.trim() } : null);
@@ -45,17 +45,25 @@ export function initAdlib(api) {
     }));
     $('adSkipBox').hidden = !skipped.length;
     $('adSkip').replaceChildren(...skipped.map((s) => {
+      const check = Object.assign(document.createElement('input'), { type: 'checkbox', checked: true });
+      const text = document.createElement('div');
+      text.textContent = shorten(s.text, 160);
+      const label = document.createElement('label');
+      label.className = 'chk';
+      label.append(check, '원고에서 빼기');
       const li = document.createElement('li');
-      li.textContent = shorten(s.text, 70);
+      li.append(text, label);
+      li.get = () => (check.checked ? { from: s.after, to: s.to } : null);
       return li;
     }));
-    $('adSkipBox').firstElementChild.textContent = `읽지 않고 넘어간 부분 ${skipped.length}곳 (참고)`;
-    $('adNew').disabled = $('adHere').disabled = !inserts.length;
+    $('adSkipBox').firstElementChild.textContent = `읽지 않고 넘어간 부분 ${skipped.length}곳`;
+    $('adNew').disabled = $('adHere').disabled = !inserts.length && !skipped.length;
     $('adStatus').textContent = '';
     disarm();
   }
 
   const chosen = () => [...$('adList').children].map((li) => li.get()).filter(Boolean);
+  const cuts = () => [...$('adSkip').children].map((li) => li.get()).filter(Boolean);
 
   $('adlibBtn').onclick = () => {
     const s = api.script();
@@ -65,17 +73,35 @@ export function initAdlib(api) {
     dialog.showModal();
   };
   $('adClose').onclick = () => dialog.close();
+  // 결과가 이상할 때 보내 주는 진단용: 들은 말과 구간 시작 위치, 찾은 결과
+  $('adCopy').onclick = async () => {
+    const s = api.script();
+    const take = s && read(s.id);
+    if (!take) return;
+    const text = [
+      '--- 애드립 진단 ---',
+      `찾은 애드립 ${found.inserts.length}곳, 읽지 않은 부분 ${found.skipped.length}곳`,
+      ...found.inserts.map((x, i) => `애드립${i + 1} (위치 ${x.after}${x.retake ? ', 다시읽음' : ''}): ${x.text}`),
+      ...found.skipped.map((x, i) => `안읽음${i + 1} (위치 ${x.after}): ${x.text}`),
+      '--- 들은 말(구간별) ---',
+      ...take.segments.map((x, i) => `구간${i + 1} 시작위치 ${x.startPos}: ${x.text}`),
+      '--- 원고(말하는 글) ---',
+      spokenText(toElement(api.html())),
+    ].join('\n');
+    try { await navigator.clipboard.writeText(text); $('adStatus').textContent = '복사했습니다. 대화창에 붙여 넣어 주세요.'; }
+    catch { $('adStatus').textContent = '복사하지 못했습니다.'; }
+  };
   $('adNew').onclick = async () => {
-    const items = chosen();
-    if (!items.length) { $('adStatus').textContent = '넣을 애드립을 선택해 주세요.'; return; }
+    const items = chosen(), cut = cuts();
+    if (!items.length && !cut.length) { $('adStatus').textContent = '넣을 애드립이나 뺄 부분을 선택해 주세요.'; return; }
     const title = `${api.script().title} (촬영본)`;
-    await api.create(title, insertAfterChars(api.html(), items));
+    await api.create(title, insertAfterChars(api.html(), items, cut));
     dialog.close();
     api.note(`'${title}' 원고로 저장했습니다. 원본은 그대로 남아 있습니다.`);
   };
   $('adHere').onclick = () => {
-    const items = chosen();
-    if (!items.length) { $('adStatus').textContent = '넣을 애드립을 선택해 주세요.'; return; }
+    const items = chosen(), cut = cuts();
+    if (!items.length && !cut.length) { $('adStatus').textContent = '넣을 애드립이나 뺄 부분을 선택해 주세요.'; return; }
     // 아이패드에서 기본 확인 창이 막히는 일이 있어, 창 안에서 한 번 더 눌러 확인한다
     if (!armed) {
       armed = true;
@@ -83,8 +109,8 @@ export function initAdlib(api) {
       $('adStatus').textContent = '원본은 남지 않습니다. 원본을 두려면 "새 원고로 저장"을 누르세요.';
       return;
     }
-    api.replace(insertAfterChars(api.html(), items));
-    api.note(`애드립 ${items.length}곳을 원고에 넣었습니다. (파란 배경 글자)`);
+    api.replace(insertAfterChars(api.html(), items, cut));
+    api.note(`애드립 ${items.length}곳을 넣고 ${cut.length}곳을 뺐습니다. (파란 배경 글자가 넣은 말)`);
     forget(api.script().id);
     dialog.close();
     refresh();

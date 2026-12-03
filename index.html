@@ -9,7 +9,7 @@
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 <title>말따라 프롬프터</title>
 </head>
 <body>
@@ -164,11 +164,12 @@
   <div class="row ahead"><h2>촬영 후 애드립 확인</h2><span class="grow"></span><button id="adClose">닫기</button></div>
   <p id="adInfo" class="dim"></p>
   <ul id="adList" class="adlibs"></ul>
-  <details id="adSkipBox" hidden><summary></summary><ul id="adSkip" class="found"></ul></details>
+  <div id="adSkipBox" hidden><h3></h3><p class="dim">체크한 부분은 원고에서 뺍니다. 다시 읽을 부분이면 체크를 풀어 두세요.</p><ul id="adSkip" class="adlibs"></ul></div>
   <p id="adStatus" role="status" class="warn"></p>
   <div class="row">
     <button id="adNew" class="primary">선택한 애드립을 넣어 새 원고로 저장</button>
     <button id="adHere">지금 원고에 바로 넣기</button>
+    <button id="adCopy">들은 말 복사</button>
   </div>
   <p class="dim">새 원고로 저장하면 원본은 그대로 남습니다. 끼운 말은 글자색은 그대로 두고 글자 뒤만 어두운 파란색으로 표시하며, 새 줄로 들어갑니다.</p>
 </dialog>
@@ -285,6 +286,6 @@
   addEventListener("unhandledrejection", (e) => show(e.reason?.message || e.reason));
 })();
 </script>
-<script type="module" src="js/main.js?v=10"></script>
+<script type="module" src="js/main.js?v=11"></script>
 </body>
 </html>
