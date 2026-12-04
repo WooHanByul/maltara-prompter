@@ -9,7 +9,7 @@
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 <title>말따라 프롬프터</title>
 </head>
 <body>
@@ -172,8 +172,8 @@
   <div class="row ahead"><h2>내 단어 사전</h2><span class="grow"></span><button data-close>닫기</button></div>
   <p class="dim">음성 인식이 자꾸 틀리게 듣는 말을 등록해 두면, 촬영 후 애드립 확인 창에서 바른 말로 바꿔 보여 줍니다. 띄어쓰기는 달라도 같은 말로 봅니다. 이름이나 교회·음향 용어에 쓰기 좋습니다.</p>
   <div class="col">
-    <input id="dictFrom" placeholder="틀리게 들리는 말 (예: 예배 신앙 연구소)" aria-label="틀리게 들리는 말">
-    <input id="dictTo" placeholder="바른 말 (예: 하이테크 예배신학 연구소)" aria-label="바른 말">
+    <input id="dictFrom" placeholder="틀리게 들리는 말 (비워도 됩니다)" aria-label="틀리게 들리는 말">
+    <input id="dictTo" placeholder="바른 말" aria-label="바른 말">
     <button id="dictAdd" class="primary">사전에 추가</button>
   </div>
   <p id="dictStatus" role="status" class="warn"></p>
@@ -324,6 +324,6 @@
   addEventListener("unhandledrejection", (e) => show(e.reason?.message || e.reason));
 })();
 </script>
-<script type="module" src="js/main.js?v=15"></script>
+<script type="module" src="js/main.js?v=16"></script>
 </body>
 </html>

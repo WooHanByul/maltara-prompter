@@ -129,3 +129,11 @@ a.btn { display:inline-flex; align-items:center; font-size:15px; color:var(--tex
 .dictform[hidden] { display:none; }
 button.small { min-height:32px; font-size:14px; padding:4px 10px; }
 #dictList li { display:flex; gap:10px; align-items:center; justify-content:space-between; }
+
+/* 끌 때 손가락을 따라다니는 복사본 */
+.ghost { position:fixed !important; z-index:60; pointer-events:none; margin:0; opacity:.92; box-shadow:0 10px 28px rgba(0,0,0,.55); background:var(--panel, #1d2433); list-style:none; border-radius:8px; }
+.ctx { margin-bottom:4px; }
+.ghost .swdel { display:none; }
+.ghost .rw { display:flex; gap:4px; }
+.ghost button { background:transparent; border:0; color:inherit; font:inherit; text-align:left; }
+.ghost .grip, .ghost .more { flex:none; }

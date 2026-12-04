@@ -1,7 +1,7 @@
 // 촬영이 끝난 뒤 애드립을 확인하고 원고에 넣는 화면
-import { analyze } from './adlib.js?v=15';
-import { toElement, spokenText, insertAfterChars } from './doc.js?v=15';
-import { applyDict, addEntry } from './dict.js?v=15';
+import { analyze } from './adlib.js?v=16';
+import { toElement, spokenText, insertAfterChars } from './doc.js?v=16';
+import { applyDict, addEntry } from './dict.js?v=16';
 
 const $ = (id) => document.getElementById(id);
 const keyOf = (id) => `maltara-take-${id}`;
@@ -17,9 +17,9 @@ function dictForm(item, box) {
   const form = document.createElement('div');
   form.className = 'dictform';
   form.hidden = true;
-  const from = Object.assign(document.createElement('input'), { placeholder: '틀리게 들은 말', ariaLabel: '틀리게 들은 말' });
+  const from = Object.assign(document.createElement('input'), { placeholder: '틀리게 들은 말 (비워도 됩니다)', ariaLabel: '틀리게 들은 말' });
   const to = Object.assign(document.createElement('input'), { placeholder: '바른 말', ariaLabel: '바른 말' });
-  const hint = Object.assign(document.createElement('p'), { className: 'dim', textContent: '바뀐 부분만 남기고 줄일수록 다른 곳에서도 고쳐 줍니다. 예: "예배 신앙 연구소" → "하이테크 예배신학 연구소"' });
+  const hint = Object.assign(document.createElement('p'), { className: 'dim', textContent: '틀리게 들은 말은 비워 둬도 됩니다. 바른 말만 등록하면 비슷하게 틀리게 들린 말을 그 말로 고쳐 줍니다. 틀린 말을 적을 땐 바뀐 부분만 남기고 줄일수록 다른 곳에서도 고쳐 줍니다.' });
   const row = document.createElement('div');
   row.className = 'row';
   const ok = Object.assign(document.createElement('button'), { textContent: '사전에 추가', className: 'primary' });
@@ -72,8 +72,18 @@ export function initAdlib(api) {
       const check = Object.assign(document.createElement('input'), { type: 'checkbox', checked: !item.retake });
       const box = Object.assign(document.createElement('textarea'), { value: item.text, rows: 2 });
       const where = document.createElement('div');
-      where.className = 'dim';
-      where.textContent = item.where ? `「${shorten(item.where, 40)}」 뒤에` : '원고 맨 앞에';
+      where.className = 'ctx';
+      const ctx = (cls, label, text) => {
+        const p = document.createElement('div');
+        p.className = cls;
+        p.textContent = `${label} ${text}`;
+        return p;
+      };
+      const tail = (t, n) => (t.length > n ? `…${t.slice(-n)}` : t);
+      where.append(
+        ctx('dim', '앞 문장:', item.before ? `「${tail(item.before, 50)}」` : '(원고 맨 앞)'),
+        ctx('dim', item.mid ? '뒷 문장 (같은 줄):' : '뒷 문장:', item.next ? `「${shorten(item.next, 50)}」` : '(원고 끝)'),
+      );
       const label = document.createElement('label');
       label.className = 'chk';
       label.append(check, item.retake ? '넣기 (원고를 다시 읽은 것으로 보여 기본은 안 넣음)' : item.short ? '넣기 (한 단어라 인식 오류일 수 있음)' : '넣기');
@@ -121,7 +131,7 @@ export function initAdlib(api) {
     const text = [
       '--- 애드립 진단 ---',
       `찾은 애드립 ${found.inserts.length}곳, 읽지 않은 부분 ${found.skipped.length}곳`,
-      ...found.inserts.map((x, i) => `애드립${i + 1} (위치 ${x.after}${x.retake ? ', 다시읽음' : ''}): ${x.text}`),
+      ...found.inserts.map((x, i) => `애드립${i + 1} (위치 ${x.after}${x.retake ? ', 다시읽음' : ''}) 앞「${x.before}」 뒤「${x.next}」: ${x.text}`),
       ...found.skipped.map((x, i) => `안읽음${i + 1} (위치 ${x.after}): ${x.text}`),
       '--- 들은 말(구간별) ---',
       ...take.segments.map((x, i) => `구간${i + 1} 시작위치 ${x.startPos}: ${x.text}`),

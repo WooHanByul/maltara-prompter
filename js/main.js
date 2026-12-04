@@ -1,14 +1,14 @@
 // 원고 목록과 편집 화면
-import * as db from './db.js?v=15';
-import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=15';
-import { countChars, formatTime, similarity } from './core.js?v=15';
-import { settings, saveSettings } from './settings.js?v=15';
-import { openPrompter, getTake, pausePrompter, closePrompter } from './prompter.js?v=15';
-import { initRetone } from './retone.js?v=15';
-import { initAdlib } from './adlibui.js?v=15';
-import { initDict } from './dict.js?v=15';
-import { createRecognizer, voiceSupported, voiceLog } from './voice.js?v=15';
-import { initAssistant } from './assistant.js?v=15';
+import * as db from './db.js?v=16';
+import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=16';
+import { countChars, formatTime, similarity } from './core.js?v=16';
+import { settings, saveSettings } from './settings.js?v=16';
+import { openPrompter, getTake, pausePrompter, closePrompter } from './prompter.js?v=16';
+import { initRetone } from './retone.js?v=16';
+import { initAdlib } from './adlibui.js?v=16';
+import { initDict } from './dict.js?v=16';
+import { createRecognizer, voiceSupported, voiceLog } from './voice.js?v=16';
+import { initAssistant } from './assistant.js?v=16';
 
 const $ = (id) => document.getElementById(id);
 const editor = $('editor');
@@ -84,6 +84,14 @@ function startDrag(e, li) {
   const ul = $('list');
   try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* 없어도 문서 전체에서 따라간다 */ }
   li.classList.add('drag');
+  // 손가락을 따라다니는 복사본: 끌려가는 모습이 보이게 한다
+  const box = li.getBoundingClientRect();
+  const ghost = li.cloneNode(true);
+  ghost.classList.add('ghost');
+  Object.assign(ghost.style, { width: `${box.width}px`, left: `${box.left}px`, top: `${box.top}px` });
+  document.body.append(ghost);
+  const follow = (cx, cy) => { ghost.style.transform = `translate(${cx - e.clientX + 6}px, ${cy - e.clientY - 4}px) scale(1.03)`; };
+  follow(e.clientX, e.clientY);
   let target = null, y = e.clientY;
   const clearDrop = () => ul.querySelectorAll('.fh.drop').forEach((x) => x.classList.remove('drop'));
   const scroller = setInterval(() => { // 목록 가장자리로 가져가면 저절로 넘어간다
@@ -92,6 +100,7 @@ function startDrag(e, li) {
   }, 16);
   const move = (ev) => {
     y = ev.clientY;
+    follow(ev.clientX, ev.clientY);
     const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('#list li');
     clearDrop();
     target = null;
@@ -105,7 +114,19 @@ function startDrag(e, li) {
     clearInterval(scroller);
     for (const [name, fn] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]]) document.removeEventListener(name, fn);
     li.classList.remove('drag');
+    const head = target ? ul.querySelector('.fh.drop') : null;
     clearDrop();
+    if (head) { // 폴더 제목으로 빨려 들어가는 모습
+      const h = head.getBoundingClientRect();
+      ghost.style.transition = 'transform .22s ease-in, opacity .22s ease-in';
+      ghost.style.transform = `translate(${h.left - box.left + 12}px, ${h.top - box.top}px) scale(.35)`;
+      ghost.style.opacity = '0';
+      await new Promise((r) => setTimeout(r, 230));
+    } else if (!target) {
+      ghost.style.transition = 'opacity .12s';
+      ghost.style.opacity = '0';
+    }
+    ghost.remove();
     const byId = new Map(scripts.map((x) => [x.id, x]));
     const mine = byId.get(li.dataset.id);
     if (target && mine) { // 묶음 제목에 놓음: 그 폴더로 (고정 묶음이면 고정)
@@ -309,6 +330,17 @@ $('toastUndo').onclick = async () => {
   scripts.push(s);
   renderList();
 };
+// 목록의 그 줄이 왼쪽으로 미끄러져 나가며 접힌다 (어느 원고가 지워지는지 보이게)
+function slideOut(id) {
+  const li = [...$('list').children].find((x) => x.dataset.id === id);
+  if (!li || matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+  const rw = li.querySelector('.rw');
+  li.style.height = `${li.offsetHeight}px`;
+  li.style.transition = 'height .22s ease .16s, margin .22s ease .16s, opacity .2s ease .16s';
+  if (rw) { rw.style.transition = 'transform .24s ease-in'; rw.style.transform = 'translateX(-110%)'; }
+  requestAnimationFrame(() => { li.style.height = '0'; li.style.marginBottom = '0'; li.style.opacity = '0'; });
+  return new Promise((r) => setTimeout(r, 420));
+}
 async function removeScript(s) {
   const snap = { ...s }; // 바로 되돌릴 수 있게 지우기 전 모습을 둔다 (고치던 내용 포함)
   if (s === current) {
@@ -317,6 +349,7 @@ async function removeScript(s) {
     snap.html = sanitize(editor.innerHTML);
     snap.title = $('title').value.trim() || s.title;
   }
+  await slideOut(s.id); // 왼쪽으로 밀려 사라지는 모습을 먼저 보여 준다
   await db.remove('scripts', s.id);
   scripts = scripts.filter((x) => x !== s);
   showUndo(snap);

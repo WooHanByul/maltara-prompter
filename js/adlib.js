@@ -2,7 +2,7 @@
 // 화면과 무관한 계산이라 시험할 수 있다.
 // 띄어쓰기를 다르게 듣거나(딜레이스피커/딜레이 스피커) 소리가 비슷한 글자로 잘못 듣는 일이 잦아서
 // 단어가 아니라 글자(음절) 단위로 맞춘다.
-import { countChars } from './core.js?v=15';
+import { countChars } from './core.js?v=16';
 
 const INS = 1;          // 들은 글자가 원고에 없음
 const OPEN = 4;         // 원고를 읽지 않고 건너뛰기 시작하는 비용(글자 4개를 제대로 읽어야 본전)
@@ -23,7 +23,7 @@ const MIN_SKIP = 14;    // 이만큼 이상 이어서 안 읽으면 읽지 않�
 // ㅐ/ㅔ, ㅒ/ㅖ 는 소리가 같다
 const VOWEL = { 0x1162: 0x1166, 0x1164: 0x1168 };
 
-function syllables(text) {
+export function syllables(text) {
   const out = [];
   for (const ch of text.normalize('NFC').toLowerCase()) {
     if (!/[\p{L}\p{N}]/u.test(ch)) continue;
@@ -34,7 +34,7 @@ function syllables(text) {
   return out;
 }
 
-function cost(h, s) {
+export function cost(h, s) {
   if (h.ch === s.ch) return 0;
   if (h.hangul && s.hangul && (h.a !== s.a) + (h.b !== s.b) + (h.c !== s.c) === 1) return NEAR;
   return SUB;
@@ -156,6 +156,19 @@ export function analyze(spoken, segments) {
   const { words, lines } = scriptWords(spoken);
   const inserts = [], skipped = [];
   if (!words.length) return { inserts, skipped };
+  // 애드립이 어디에 들어가는지 보여 주려고, 앞뒤 원고 글을 준비한다
+  const byLine = new Map();
+  for (const w of words) { if (!byLine.has(w.line)) byLine.set(w.line, []); byLine.get(w.line).push(w); }
+  const joinWords = (ws) => ws.map((x) => x.text).join(' ');
+  const contextAround = (a) => {
+    if (!a) { const first = words[0]; return { before: '', next: joinWords(byLine.get(first.line)), mid: false }; }
+    const row = byLine.get(a.line);
+    const at = row.indexOf(a);
+    const rest = row.slice(at + 1);
+    if (rest.length) return { before: joinWords(row.slice(0, at + 1)), next: joinWords(rest), mid: true };
+    const nextWord = words.find((x) => x.line > a.line);
+    return { before: joinWords(row), next: nextWord ? joinWords(byLine.get(nextWord.line)) : '', mid: false };
+  };
   const S = [], firstSyl = [];
   words.forEach((word, wi) => {
     firstSyl.push(S.length);
@@ -211,10 +224,14 @@ export function analyze(spoken, segments) {
           const near = new Set(words.slice(Math.max(0, center - 80), center + 80).map((x) => x.norm));
           const known = list.filter((t) => near.has(syllables(t).map((x) => x.ch).join(''))).length;
           const a = aw < 0 ? null : words[aw];
+          const ctx = contextAround(a);
           inserts.push({
             text: list.join(' '),
             after: a ? a.c + countChars(a.text) : 0,
             where: a ? lines[a.line] : '',
+            before: ctx.before, // 애드립 바로 앞 원고 글 (같은 줄 안)
+            next: ctx.next, // 애드립 바로 뒤 원고 글 (줄 끝이면 다음 줄)
+            mid: ctx.mid, // 줄 중간에 끼는가
             retake: known / list.length >= 0.6, // 원고를 다시 읽은 것으로 보임
             short, // 한 단어: 인식 오류일 수 있음
           });
