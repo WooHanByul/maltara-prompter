@@ -1,14 +1,14 @@
 // 원고 목록과 편집 화면
-import * as db from './db.js?v=16';
-import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=16';
-import { countChars, formatTime, similarity } from './core.js?v=16';
-import { settings, saveSettings } from './settings.js?v=16';
-import { openPrompter, getTake, pausePrompter, closePrompter } from './prompter.js?v=16';
-import { initRetone } from './retone.js?v=16';
-import { initAdlib } from './adlibui.js?v=16';
-import { initDict } from './dict.js?v=16';
-import { createRecognizer, voiceSupported, voiceLog } from './voice.js?v=16';
-import { initAssistant } from './assistant.js?v=16';
+import * as db from './db.js?v=17';
+import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=17';
+import { countChars, formatTime, similarity } from './core.js?v=17';
+import { settings, saveSettings } from './settings.js?v=17';
+import { openPrompter, getTake, pausePrompter, closePrompter } from './prompter.js?v=17';
+import { initRetone } from './retone.js?v=17';
+import { initAdlib } from './adlibui.js?v=17';
+import { initDict } from './dict.js?v=17';
+import { createRecognizer, voiceSupported, voiceLog } from './voice.js?v=17';
+import { initAssistant } from './assistant.js?v=17';
 
 const $ = (id) => document.getElementById(id);
 const editor = $('editor');
@@ -106,7 +106,13 @@ function startDrag(e, li) {
     target = null;
     if (!over || over === li) return;
     if (over.classList.contains('fh')) { over.classList.add('drop'); target = over.dataset.key; return; }
-    if (listSort !== 'manual' || !over.dataset.id) return;
+    if (!over.dataset.id) return;
+    if (listSort !== 'manual') { // 직접 순서를 바꾸려는 것이니 정렬을 '직접 정한 순서'로 바꾼다
+      listSort = 'manual';
+      setPref('sort', listSort);
+      $('listSort').value = listSort;
+      $('list').dataset.sort = listSort;
+    }
     const r = over.getBoundingClientRect();
     if (ev.clientY < r.top + r.height / 2) ul.insertBefore(li, over); else over.after(li);
   };

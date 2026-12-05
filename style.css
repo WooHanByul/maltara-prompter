@@ -137,3 +137,4 @@ button.small { min-height:32px; font-size:14px; padding:4px 10px; }
 .ghost .rw { display:flex; gap:4px; }
 .ghost button { background:transparent; border:0; color:inherit; font:inherit; text-align:left; }
 .ghost .grip, .ghost .more { flex:none; }
+#list .grip { touch-action:none; }

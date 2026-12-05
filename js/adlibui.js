@@ -1,7 +1,7 @@
 // 촬영이 끝난 뒤 애드립을 확인하고 원고에 넣는 화면
-import { analyze } from './adlib.js?v=16';
-import { toElement, spokenText, insertAfterChars } from './doc.js?v=16';
-import { applyDict, addEntry } from './dict.js?v=16';
+import { analyze } from './adlib.js?v=17';
+import { toElement, spokenText, insertAfterChars } from './doc.js?v=17';
+import { applyDict, addEntry } from './dict.js?v=17';
 
 const $ = (id) => document.getElementById(id);
 const keyOf = (id) => `maltara-take-${id}`;
@@ -71,6 +71,7 @@ export function initAdlib(api) {
     $('adList').replaceChildren(...inserts.map((item) => {
       const check = Object.assign(document.createElement('input'), { type: 'checkbox', checked: !item.retake });
       const box = Object.assign(document.createElement('textarea'), { value: item.text, rows: 2 });
+      box.oninput = () => { check.checked = true; }; // 글을 고쳤다면 넣겠다는 뜻이다 (체크가 꺼져 있어 반영 안 되는 일 방지)
       const where = document.createElement('div');
       where.className = 'ctx';
       const ctx = (cls, label, text) => {

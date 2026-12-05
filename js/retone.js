@@ -1,8 +1,8 @@
 // 촬영 대기 중에 어투를 다시 쓰는 화면 (Claude 앱에 요청문을 보내고 결과를 받아 온다)
-import * as P from './prompts.js?v=16';
-import { toElement, scriptToPlain, replaceSection } from './doc.js?v=16';
-import { countChars, formatTime } from './core.js?v=16';
-import { settings } from './settings.js?v=16';
+import * as P from './prompts.js?v=17';
+import { toElement, scriptToPlain, replaceSection } from './doc.js?v=17';
+import { countChars, formatTime } from './core.js?v=17';
+import { settings } from './settings.js?v=17';
 
 const $ = (id) => document.getElementById(id);
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
