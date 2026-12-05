@@ -1,14 +1,15 @@
 // 원고 목록과 편집 화면
-import * as db from './db.js?v=17';
-import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=17';
-import { countChars, formatTime, similarity } from './core.js?v=17';
-import { settings, saveSettings } from './settings.js?v=17';
-import { openPrompter, getTake, pausePrompter, closePrompter } from './prompter.js?v=17';
-import { initRetone } from './retone.js?v=17';
-import { initAdlib } from './adlibui.js?v=17';
-import { initDict } from './dict.js?v=17';
-import { createRecognizer, voiceSupported, voiceLog } from './voice.js?v=17';
-import { initAssistant } from './assistant.js?v=17';
+import * as db from './db.js?v=20';
+import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=20';
+import { countChars, formatTime, similarity } from './core.js?v=20';
+import { settings, saveSettings } from './settings.js?v=20';
+import { openPrompter, getTake, pausePrompter, closePrompter } from './prompter.js?v=20';
+import { initRetone } from './retone.js?v=20';
+import { initAdlib } from './adlibui.js?v=20';
+import { initDict } from './dict.js?v=20';
+import { createRecognizer, voiceSupported, voiceLog } from './voice.js?v=20';
+import { initAssistant } from './assistant.js?v=20';
+import { initNet } from './net.js?v=20';
 
 const $ = (id) => document.getElementById(id);
 const editor = $('editor');
@@ -769,6 +770,7 @@ addEventListener('pagehide', save);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
 initDict();
+initNet();
 
 // ── 시작 ──
 (async () => {

@@ -138,3 +138,8 @@ button.small { min-height:32px; font-size:14px; padding:4px 10px; }
 .ghost button { background:transparent; border:0; color:inherit; font:inherit; text-align:left; }
 .ghost .grip, .ghost .more { flex:none; }
 #list .grip { touch-action:none; }
+
+#net { font-size:13px; padding:3px 10px; border-radius:999px; border:1px solid var(--line); width:fit-content; margin:2px 0 6px; color:var(--dim); }
+#net.on { color:#7ee2a0; border-color:#2f6b47; }
+#net.slow { color:#ffd84d; border-color:#7a6a20; }
+#net.off { color:#ff8a80; border-color:#8a3b35; font-weight:700; }
