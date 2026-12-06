@@ -1,15 +1,15 @@
 // 원고 목록과 편집 화면
-import * as db from './db.js?v=20';
-import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=20';
-import { countChars, formatTime, similarity } from './core.js?v=20';
-import { settings, saveSettings } from './settings.js?v=20';
-import { openPrompter, getTake, pausePrompter, closePrompter } from './prompter.js?v=20';
-import { initRetone } from './retone.js?v=20';
-import { initAdlib } from './adlibui.js?v=20';
-import { initDict } from './dict.js?v=20';
-import { createRecognizer, voiceSupported, voiceLog } from './voice.js?v=20';
-import { initAssistant } from './assistant.js?v=20';
-import { initNet } from './net.js?v=20';
+import * as db from './db.js?v=22';
+import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=22';
+import { countChars, formatTime, similarity } from './core.js?v=22';
+import { settings, saveSettings } from './settings.js?v=22';
+import { openPrompter, getTake, pausePrompter, closePrompter } from './prompter.js?v=22';
+import { initRetone } from './retone.js?v=22';
+import { initAdlib } from './adlibui.js?v=22';
+import { initDict } from './dict.js?v=22';
+import { createRecognizer, voiceSupported, voiceLog } from './voice.js?v=22';
+import { initAssistant } from './assistant.js?v=22';
+import { initNet } from './net.js?v=22';
 
 const $ = (id) => document.getElementById(id);
 const editor = $('editor');

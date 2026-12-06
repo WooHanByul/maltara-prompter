@@ -32,7 +32,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   // 첫 화면(index.html)은 인터넷이 되면 새것을, 안 되면 저장된 것을 쓴다
-  e.respondWith(fetch(req).then((res) => {
+  e.respondWith(fetch(req, { cache: 'no-cache' }).then((res) => { // 브라우저가 들고 있는 옛 첫 화면 대신 늘 새것인지 확인한다
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
     return res;
   }).catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match('index.html'))));

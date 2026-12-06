@@ -1,7 +1,7 @@
 // 촬영이 끝난 뒤 애드립을 확인하고 원고에 넣는 화면
-import { analyze } from './adlib.js?v=20';
-import { toElement, spokenText, insertAfterChars } from './doc.js?v=20';
-import { applyDict, addEntry } from './dict.js?v=20';
+import { analyze } from './adlib.js?v=22';
+import { toElement, spokenText, insertAfterChars } from './doc.js?v=22';
+import { applyDict, addEntry } from './dict.js?v=22';
 
 const $ = (id) => document.getElementById(id);
 const keyOf = (id) => `maltara-take-${id}`;
@@ -126,21 +126,38 @@ export function initAdlib(api) {
   $('adDict').onclick = () => $('dictBtn').click();
   // 결과가 이상할 때 보내 주는 진단용: 들은 말과 구간 시작 위치, 찾은 결과
   $('adCopy').onclick = async () => {
-    const s = api.script();
-    const take = s && read(s.id);
-    if (!take) return;
-    const text = [
-      '--- 애드립 진단 ---',
-      `찾은 애드립 ${found.inserts.length}곳, 읽지 않은 부분 ${found.skipped.length}곳`,
-      ...found.inserts.map((x, i) => `애드립${i + 1} (위치 ${x.after}${x.retake ? ', 다시읽음' : ''}) 앞「${x.before}」 뒤「${x.next}」: ${x.text}`),
-      ...found.skipped.map((x, i) => `안읽음${i + 1} (위치 ${x.after}): ${x.text}`),
-      '--- 들은 말(구간별) ---',
-      ...take.segments.map((x, i) => `구간${i + 1} 시작위치 ${x.startPos}: ${x.text}`),
-      '--- 원고(말하는 글) ---',
-      spokenText(toElement(api.html())),
-    ].join('\n');
-    try { await navigator.clipboard.writeText(text); $('adStatus').textContent = '복사했습니다. 대화창에 붙여 넣어 주세요.'; }
-    catch { $('adStatus').textContent = '복사하지 못했습니다.'; }
+    const status = $('adStatus');
+    let text;
+    try {
+      const s = api.script();
+      const take = s && read(s.id);
+      if (!take) { status.textContent = '저장된 촬영 기록이 없습니다. 촬영을 마친 직후에만 볼 수 있습니다.'; return; }
+      text = [
+        '--- 애드립 진단 ---',
+        `찾은 애드립 ${found.inserts.length}곳, 읽지 않은 부분 ${found.skipped.length}곳`,
+        ...found.inserts.map((x, i) => `애드립${i + 1} (위치 ${x.after}${x.retake ? ', 다시읽음' : ''}) 앞「${x.before}」 뒤「${x.next}」: ${x.raw ?? x.text}`),
+        ...found.skipped.map((x, i) => `안읽음${i + 1} (위치 ${x.after}): ${x.text}`),
+        '--- 들은 말(구간별) ---',
+        ...take.segments.map((x, i) => `구간${i + 1} 시작위치 ${x.startPos}: ${x.text}`),
+        '--- 원고(말하는 글) ---',
+        spokenText(toElement(api.html())),
+      ].join('\n');
+    } catch (e) { status.textContent = `진단 글을 만들지 못했습니다: ${e?.message || e}`; return; }
+    // 1) 최신 방식 2) 옛 방식 3) 글상자에 보여 주고 직접 복사하게 한다 (아이패드에서 앞의 둘이 막히는 일이 있다)
+    let done = false;
+    try { await navigator.clipboard.writeText(text); done = true; } catch { /* 다음 방법 */ }
+    const box = $('adCopyBox') || Object.assign(document.createElement('textarea'), { id: 'adCopyBox', readOnly: true, rows: 6 });
+    box.value = text;
+    if (!box.isConnected) status.after(box);
+    box.hidden = false;
+    box.focus();
+    box.select();
+    box.setSelectionRange(0, text.length);
+    if (!done) { try { done = document.execCommand('copy'); } catch { /* 직접 복사 */ } }
+    // 글상자는 늘 남겨 둔다: 다른 것을 복사해서 덮어썼거나 붙여넣기가 안 될 때 여기서 다시 복사할 수 있다
+    status.textContent = done
+      ? `복사했습니다(${text.length.toLocaleString('ko-KR')}자). 붙여 넣기가 안 되면 아래 글상자를 길게 눌러 "복사"를 고르세요. 다른 것을 복사했다면 이 단추를 다시 누르세요.`
+      : '자동 복사가 막혀 있어 아래 글을 선택해 두었습니다. 글상자를 길게 눌러 "복사"를 고르세요.';
   };
   $('adNew').onclick = async () => {
     const items = chosen(), cut = cuts();

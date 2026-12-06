@@ -1,5 +1,5 @@
 // 원고 HTML 다루기: 안전한 태그만 남기기, 말하는 글 추출
-import { splitDirections, countChars } from './core.js?v=20';
+import { splitDirections, countChars } from './core.js?v=22';
 
 const ALLOWED = new Set(['B', 'STRONG', 'I', 'EM', 'SPAN', 'FONT', 'DIV', 'P', 'BR', 'H2']);
 const BLOCK = new Set(['DIV', 'P', 'H2']);
