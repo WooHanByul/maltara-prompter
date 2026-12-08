@@ -1,5 +1,5 @@
 // 내 단어 사전: 음성 인식이 자꾸 틀리게 듣는 말을 등록해 두면 촬영 후 확인 창에서 바른 말로 바꿔 보여 준다
-import { syllables, cost } from './adlib.js?v=23';
+import { syllables, cost } from './adlib.js?v=24';
 
 const KEY = 'maltara-dict';
 
