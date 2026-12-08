@@ -14,8 +14,17 @@ input[type=checkbox] { min-height:0; width:18px; height:18px; }
 .dim { color:var(--dim); font-size:13px; }
 
 #home { display:flex; height:100dvh; }
-aside { width:340px; flex:none; background:var(--panel); border-right:1px solid var(--line); padding:14px; display:flex; flex-direction:column; gap:12px; }
+aside { --panel:#eceef1; --line:#cdd2da; --text:#24203a; --dim:#6a6684; color:var(--text); width:340px; flex:none; background:var(--panel); border-right:1px solid var(--line); padding:14px; display:flex; flex-direction:column; gap:12px; }
 aside h1 { font-size:19px; margin:0; }
+.brand { display:flex; align-items:center; gap:10px; }
+.logo { display:block; flex:none; width:108px; height:auto; border-radius:6px; }
+/* 구역마다 로고 색(보라·남색·청회·하늘·민트)을 아주 옅게 깔아 구분한다 */
+#listTools { padding:9px; border-radius:10px; background:#f6d3e2; }
+.tools { padding:9px; border-radius:10px; background:#efe4b4; }
+.titlebar { padding:9px; border-radius:10px; background:#4a2f73; }
+.toolbar { padding:9px; border-radius:10px; background:#33307a; }
+.findbar { padding:9px; border-radius:10px; background:#3f5486; }
+.actbar { padding:9px; border-radius:10px; background:#2f6a94; }
 #list { list-style:none; margin:0; padding:0; overflow:auto; flex:1; }
 #list li { position:relative; overflow:hidden; border-radius:8px; margin-bottom:6px; }
 #list .rw { display:flex; gap:4px; background:var(--panel); position:relative; transition:transform .15s; }
@@ -42,7 +51,7 @@ aside h1 { font-size:19px; margin:0; }
 #list .grip, #list .more { flex:none; width:38px; padding:0; font-size:18px; }
 #list .grip { touch-action:none; cursor:grab; color:var(--dim); }
 #list small { display:block; color:var(--dim); }
-main { flex:1; min-width:0; display:flex; flex-direction:column; gap:9px; padding:14px; }
+main { background:#0f1621; flex:1; min-width:0; display:flex; flex-direction:column; gap:9px; padding:14px; }
 #title { flex:1; min-width:180px; font-size:18px; font-weight:700; }
 #font { max-width:170px; }
 .swatches { display:flex; gap:5px; }
@@ -143,3 +152,20 @@ button.small { min-height:32px; font-size:14px; padding:4px 10px; }
 #net.on { color:#7ee2a0; border-color:#2f6b47; }
 #net.slow { color:#ffd84d; border-color:#7a6a20; }
 #net.off { color:#ff8a80; border-color:#8a3b35; font-weight:700; }
+
+/* 왼쪽은 밝은 배색: 어두운 바탕용 색을 밝은 바탕에 맞게 되돌린다 */
+aside button, aside select, aside input { background:#fff; color:var(--text); border-color:var(--line); }
+aside button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+aside button.danger { color:#c0392b; }
+aside input::placeholder { color:#8d89a3; }
+#list .t.on { background:#e1e9ff; border-color:var(--accent); }
+#list li.fh button { color:#2a4a9a; background:#dde1e8; }
+#list li.fh.drop button { background:#d5e2ff; }
+#list .tg { color:#2f5fc4; }
+#list li.pin .t { border-left-color:#e0a800; }
+#net.on { color:#1a7a45; border-color:#8fd1a8; }
+#net.slow { color:#8a6d00; border-color:#d9b94a; }
+#net.off { color:#c0392b; border-color:#e0a09a; }
+
+/* 오른쪽 구역: 칸 안의 단추·입력칸은 구역 색보다 한 단계 어둡게 */
+:is(.titlebar,.toolbar,.findbar,.actbar) > :is(button,input,select):not(.primary):not([type=color]) { background:rgba(0,0,0,.3); border-color:rgba(255,255,255,.14); }

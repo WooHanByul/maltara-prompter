@@ -3,7 +3,7 @@
 const V = new URL(self.location.href).searchParams.get('v') || '0';
 const CACHE = `maltara-${V}`;
 const FILES = [
-  './', 'index.html', 'manifest.webmanifest', `style.css?v=${V}`,
+  './', 'index.html', 'manifest.webmanifest', `style.css?v=${V}`, `lion-logo.jpg?v=${V}`,
   ...['adlib', 'adlibui', 'assistant', 'core', 'db', 'dict', 'doc', 'main', 'net', 'prompter', 'prompts', 'retone', 'settings', 'voice'].map((n) => `js/${n}.js?v=${V}`),
 ];
 

@@ -9,14 +9,17 @@
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 <title>말따라 프롬프터</title>
 </head>
 <body>
 
 <div id="home">
   <aside>
-    <h1>말따라 프롬프터</h1>
+    <div class="brand">
+      <img class="logo" src="lion-logo.jpg?v=23" alt="LION media" width="108" height="50">
+      <h1>말따라 프롬프터</h1>
+    </div>
     <div id="net" role="status" aria-live="polite">연결 확인 중…</div>
     <div class="row">
       <button id="newBtn" class="primary">+ 새 원고</button>
@@ -29,7 +32,7 @@
       <select id="listView" aria-label="폴더·태그로 보기"></select>
     </div>
     <ul id="list"></ul>
-    <div class="col">
+    <div class="col tools">
       <button id="assistBtn" class="primary">✍️ 원고 도우미</button>
       <button id="dictBtn">📖 내 단어 사전</button>
       <button id="testBtn">🎙 음성 인식 시험</button>
@@ -72,7 +75,7 @@
       <button id="replAll">모두 바꾸기</button>
       <span id="findInfo" class="dim"></span>
     </div>
-    <div class="row">
+    <div class="row actbar">
       <select id="markers" aria-label="부분으로 이동"></select>
       <span id="stats" class="dim"></span>
       <span class="grow"></span>
@@ -325,6 +328,6 @@
   addEventListener("unhandledrejection", (e) => show(e.reason?.message || e.reason));
 })();
 </script>
-<script type="module" src="js/main.js?v=22"></script>
+<script type="module" src="js/main.js?v=23"></script>
 </body>
 </html>
