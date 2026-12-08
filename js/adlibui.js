@@ -1,7 +1,7 @@
 // 촬영이 끝난 뒤 애드립을 확인하고 원고에 넣는 화면
-import { analyze } from './adlib.js?v=26';
-import { toElement, spokenText, insertAfterChars } from './doc.js?v=26';
-import { applyDict, addEntry } from './dict.js?v=26';
+import { analyze } from './adlib.js?v=27';
+import { toElement, spokenText, insertAfterChars } from './doc.js?v=27';
+import { applyDict, addEntry } from './dict.js?v=27';
 
 const $ = (id) => document.getElementById(id);
 const keyOf = (id) => `maltara-take-${id}`;
