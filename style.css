@@ -21,7 +21,8 @@ aside h1 { font-size:19px; margin:0; }
 .logo { display:block; flex:none; width:108px; height:auto; border-radius:6px; }
 /* 구역마다 로고 색(보라·남색·청회·하늘·민트)을 아주 옅게 깔아 구분한다 */
 #listTools { padding:9px; border-radius:10px; background:#f6d3e2; }
-.tools { padding:9px; border-radius:10px; background:#efe4b4; }
+.tools { padding:9px; border-radius:10px; background:#efe4b4; display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.tools button { padding:6px 4px; font-size:14px; min-height:40px; line-height:1.25; }
 .titlebar { padding:9px; border-radius:10px; background:#4a2f73; }
 .toolbar { padding:9px; border-radius:10px; background:#33307a; }
 .findbar { padding:9px; border-radius:10px; background:#3f5486; }

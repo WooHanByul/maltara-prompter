@@ -9,7 +9,7 @@
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=24">
+<link rel="stylesheet" href="style.css?v=25">
 <title>말따라 프롬프터</title>
 </head>
 <body>
@@ -17,7 +17,7 @@
 <div id="home">
   <aside>
     <div class="brand">
-      <img class="logo" src="lion-logo.jpg?v=24" alt="LION media" width="108" height="50">
+      <img class="logo" src="lion-logo.jpg?v=25" alt="LION media" width="108" height="50">
       <div class="ttl">
         <h1>말따라 프롬프터</h1>
         <div id="net" role="status" aria-live="polite">연결 확인 중…</div>
@@ -25,8 +25,8 @@
     </div>
     <div class="row">
       <button id="newBtn" class="primary">+ 새 원고</button>
-      <button id="importBtn">불러오기</button>
-      <input id="importFile" type="file" accept=".txt,.json,text/plain,application/json" hidden>
+      <button id="importBtn" title="원고 백업(.json), 텍스트(.txt), Word(.docx), 한글(.hwpx) 파일을 새 원고로 불러옵니다">불러오기</button>
+      <input id="importFile" type="file" accept=".txt,.json,.docx,.hwpx,.doc,.hwp,.pdf,text/plain,application/json" hidden>
     </div>
     <div id="listTools">
       <input id="listFind" type="search" placeholder="이름·폴더·태그 찾기" aria-label="원고 찾기">
@@ -38,7 +38,7 @@
       <button id="assistBtn" class="primary">✍️ 원고 도우미</button>
       <button id="dictBtn">📖 내 단어 사전</button>
       <button id="testBtn">🎙 음성 인식 시험</button>
-      <button id="speedBtn">⏱ 내 말하기 속도 측정</button>
+      <button id="speedBtn">⏱ 말하기 속도 측정</button>
     </div>
   </aside>
 
@@ -256,6 +256,7 @@
       <div class="row"><input id="aBlog" placeholder="블로그 주소" aria-label="블로그 주소" autocapitalize="off"><input id="aQuery" class="grow" placeholder="검색어 (비우면 최근 글)" aria-label="검색어"><button id="aSearchBtn">검색</button></div>
       <ul id="aFound" class="found"></ul>
     </details>
+    <div class="row"><button id="aFileBtn">📄 Word·한글 파일에서 넣기</button><input id="aFile" type="file" accept=".docx,.hwpx,.txt,.doc,.hwp,.pdf" multiple hidden><span class="dim">.docx · .hwpx · .txt</span></div>
     <details><summary>복사한 글 붙여넣기</summary>
       <textarea id="aText" rows="5" aria-label="붙여넣을 글"></textarea><button id="aTextBtn">자료에 추가</button>
     </details>
@@ -330,6 +331,6 @@
   addEventListener("unhandledrejection", (e) => show(e.reason?.message || e.reason));
 })();
 </script>
-<script type="module" src="js/main.js?v=24"></script>
+<script type="module" src="js/main.js?v=25"></script>
 </body>
 </html>

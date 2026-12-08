@@ -1,8 +1,9 @@
 // 원고 도우미 화면: 자료 → 설정 → 구성안 → 원고
-import * as P from './prompts.js?v=24';
-import { settings } from './settings.js?v=24';
-import { countChars, formatTime } from './core.js?v=24';
-import { toElement, spokenText } from './doc.js?v=24';
+import * as P from './prompts.js?v=25';
+import { settings } from './settings.js?v=25';
+import { countChars, formatTime } from './core.js?v=25';
+import { toElement, spokenText } from './doc.js?v=25';
+import { fileText } from './filetext.js?v=25';
 
 const $ = (id) => document.getElementById(id);
 const EMPTY = () => ({ sources: [], memo: '', links: '', outline: '', notes: '', result: '' });
@@ -243,6 +244,17 @@ export function initAssistant({ createScripts }) {
   $('aUrl').onkeydown = (e) => { if (e.key === 'Enter') importLink(); };
   $('aSearchBtn').onclick = searchBlog;
   $('aQuery').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) searchBlog(); };
+  $('aFileBtn').onclick = () => $('aFile').click();
+  $('aFile').onchange = async (e) => {
+    const files = [...e.target.files];
+    e.target.value = '';
+    for (const file of files) {
+      try {
+        const { title, text } = await fileText(file);
+        addSource({ title, url: '', text });
+      } catch (err) { status(`${file.name}: ${err.message}`); }
+    }
+  };
   $('aTextBtn').onclick = () => {
     const text = $('aText').value.trim();
     if (!text) { status('붙여넣은 글이 없습니다.'); return; }

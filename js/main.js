@@ -1,15 +1,16 @@
 // 원고 목록과 편집 화면
-import * as db from './db.js?v=24';
-import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=24';
-import { countChars, formatTime, similarity } from './core.js?v=24';
-import { settings, saveSettings } from './settings.js?v=24';
-import { openPrompter, getTake, pausePrompter, closePrompter } from './prompter.js?v=24';
-import { initRetone } from './retone.js?v=24';
-import { initAdlib } from './adlibui.js?v=24';
-import { initDict } from './dict.js?v=24';
-import { createRecognizer, voiceSupported, voiceLog } from './voice.js?v=24';
-import { initAssistant } from './assistant.js?v=24';
-import { initNet } from './net.js?v=24';
+import * as db from './db.js?v=25';
+import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=25';
+import { countChars, formatTime, similarity } from './core.js?v=25';
+import { settings, saveSettings } from './settings.js?v=25';
+import { openPrompter, getTake, pausePrompter, closePrompter } from './prompter.js?v=25';
+import { initRetone } from './retone.js?v=25';
+import { initAdlib } from './adlibui.js?v=25';
+import { initDict } from './dict.js?v=25';
+import { createRecognizer, voiceSupported, voiceLog } from './voice.js?v=25';
+import { initAssistant } from './assistant.js?v=25';
+import { initNet } from './net.js?v=25';
+import { fileText } from './filetext.js?v=25';
 
 const $ = (id) => document.getElementById(id);
 const editor = $('editor');
@@ -650,6 +651,13 @@ $('importFile').onchange = async (e) => {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
+  if (/\.(docx|hwpx|doc|hwp|pdf)$/i.test(file.name)) {
+    try {
+      const { title, text } = await fileText(file);
+      await create(title, textToHtml(text));
+    } catch (err) { alert(err.message); }
+    return;
+  }
   const text = await file.text();
   if (file.name.toLowerCase().endsWith('.json')) {
     try {
